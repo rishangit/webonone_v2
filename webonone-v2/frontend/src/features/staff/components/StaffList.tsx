@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { PlatformAlertConfirmDialog } from '@webonone/platform-embed'
@@ -54,9 +54,12 @@ export function StaffList({ items, canManage = false, onRemoved }: StaffListProp
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [pendingRemove, setPendingRemove] = useState<CompanyStaff | null>(null)
 
-  function openDetails(id: string) {
-    navigate(`/staff/${id}`)
-  }
+  const openDetails = useCallback(
+    (id: string) => {
+      navigate(`/staff/${id}`)
+    },
+    [navigate],
+  )
 
   const gridThumbClassName = 'h-10 w-10 shrink-0 rounded-md'
   const contactValueWrapClassName = '[&_span]:whitespace-normal [&_span]:break-all'
@@ -111,7 +114,7 @@ export function StaffList({ items, canManage = false, onRemoved }: StaffListProp
         cell: (item: CompanyStaff) => formatWorkingDaysSummary(item.schedule),
       },
     ],
-    [t, tc, contactValueWrapClassName, gridThumbClassName],
+    [contactValueWrapClassName, gridThumbClassName, openDetails, t, tc],
   )
 
   async function handleRemove(item: CompanyStaff) {

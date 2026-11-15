@@ -24,7 +24,7 @@ export function useCatalogListReviewSummaries(
       .getSummariesBatch({ companyId, entityKind, entityIds })
       .then((result) => setSummaries(result.summaries))
       .catch(() => setSummaries({}))
-  }, [companyId, entityKind, entityIdsKey])
+  }, [companyId, entityKind, entityIdsKey, items])
 
   return summaries
 }

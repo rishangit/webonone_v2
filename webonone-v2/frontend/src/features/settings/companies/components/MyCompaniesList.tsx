@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -54,9 +54,12 @@ export function MyCompaniesList({
   const rows = Array.isArray(items) ? items : []
   const empty = emptyMessage ?? t('myCompanies.empty')
 
-  function openProfile(id: string) {
-    navigate(companySettingsProfilePath(listPath, id))
-  }
+  const openProfile = useCallback(
+    (id: string) => {
+      navigate(companySettingsProfilePath(listPath, id))
+    },
+    [listPath, navigate],
+  )
 
   async function handleLogin(item: MyCompanySummary) {
     if (!accessToken || !canLoginAsOwner(item)) return
@@ -113,7 +116,7 @@ export function MyCompaniesList({
           ),
       },
     ],
-    [t, tc],
+    [openProfile, t, tc],
   )
 
   function renderRowMenu(item: MyCompanySummary) {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -31,9 +31,12 @@ export function CompaniesList({ items, updatingId, onStatusChange }: CompaniesLi
   const { t: tc } = useTranslation('common')
   const rows = Array.isArray(items) ? items : []
 
-  function openProfile(id: string) {
-    navigate(`/companies/${id}`)
-  }
+  const openProfile = useCallback(
+    (id: string) => {
+      navigate(`/companies/${id}`)
+    },
+    [navigate],
+  )
 
   const columns = useMemo(
     () => [
@@ -68,7 +71,7 @@ export function CompaniesList({ items, updatingId, onStatusChange }: CompaniesLi
           formatLocaleDateTime(item.createdAt, i18n.language),
       },
     ],
-    [i18n.language, t, tc],
+    [i18n.language, openProfile, t, tc],
   )
 
   function renderRowMenu(item: AdminCompany) {

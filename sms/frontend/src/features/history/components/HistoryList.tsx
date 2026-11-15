@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CollectionListView,
@@ -21,15 +21,19 @@ export function HistoryList({ items }: HistoryListProps) {
   const { t: tQueue } = useTranslation('queue')
   const rows = Array.isArray(items) ? items : []
 
-  function templateLabel(item: HistoryItem): string {
-    return item.templateSlug?.trim() || tQueue('freeform')
-  }
+  const templateLabel = useCallback(
+    (item: HistoryItem): string => item.templateSlug?.trim() || tQueue('freeform'),
+    [tQueue],
+  )
 
-  function statusLabel(status: HistoryItem['status']): string {
-    if (status === 'sent') return t('statusSent')
-    if (status === 'skipped') return t('statusSkipped')
-    return t('statusFailed')
-  }
+  const statusLabel = useCallback(
+    (status: HistoryItem['status']): string => {
+      if (status === 'sent') return t('statusSent')
+      if (status === 'skipped') return t('statusSkipped')
+      return t('statusFailed')
+    },
+    [t],
+  )
 
   const columns = useMemo(
     () => [
@@ -63,7 +67,7 @@ export function HistoryList({ items }: HistoryListProps) {
         (iso) => formatDisplayDateTime(iso, i18n.language),
       ),
     ],
-    [i18n.language, t, tQueue],
+    [i18n.language, statusLabel, t, templateLabel],
   )
 
   function renderRowMenu(item: HistoryItem) {

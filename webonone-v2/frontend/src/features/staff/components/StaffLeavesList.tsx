@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PlatformAlertConfirmDialog } from '@webonone/platform-embed'
 import {
@@ -45,11 +45,14 @@ export function StaffLeavesList({
 
   const rows = Array.isArray(items) ? items : []
 
-  function formatDateRange(leave: CompanyStaffLeave): string {
-    const from = formatCalendarYmd(leave.startDate, i18n.language)
-    const to = formatCalendarYmd(leave.endDate, i18n.language)
-    return from === to ? from : `${from} – ${to}`
-  }
+  const formatDateRange = useCallback(
+    (leave: CompanyStaffLeave): string => {
+      const from = formatCalendarYmd(leave.startDate, i18n.language)
+      const to = formatCalendarYmd(leave.endDate, i18n.language)
+      return from === to ? from : `${from} – ${to}`
+    },
+    [i18n.language],
+  )
 
   const columns = useMemo(
     () => [
@@ -77,7 +80,7 @@ export function StaffLeavesList({
         cell: (leave: CompanyStaffLeave) => <StatusTag variant={leave.status} />,
       },
     ],
-    [i18n.language, t, tc],
+    [formatDateRange, t, tc],
   )
 
   function renderRowMenu(leave: CompanyStaffLeave) {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -23,14 +23,17 @@ export function NotificationsList({ items }: NotificationsListProps) {
   const { t, i18n } = useTranslation('shell')
   const { t: tc } = useTranslation('common')
 
-  function handleOpen(item: NotificationItem) {
-    if (!item.readAt) {
-      dispatch(notificationsActions.markReadRequested(item.id))
-    }
-    if (item.href) {
-      navigate(item.href)
-    }
-  }
+  const handleOpen = useCallback(
+    (item: NotificationItem) => {
+      if (!item.readAt) {
+        dispatch(notificationsActions.markReadRequested(item.id))
+      }
+      if (item.href) {
+        navigate(item.href)
+      }
+    },
+    [dispatch, navigate],
+  )
 
   const columns = useMemo(
     () => [
@@ -63,7 +66,7 @@ export function NotificationsList({ items }: NotificationsListProps) {
           formatNotificationRelative(item.createdAt, i18n.language),
       },
     ],
-    [i18n.language, t, tc],
+    [handleOpen, i18n.language, t, tc],
   )
 
   function rowBody(item: NotificationItem) {

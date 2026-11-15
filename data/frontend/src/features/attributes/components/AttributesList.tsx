@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PlatformAlertConfirmDialog } from '@webonone/platform-embed'
 import {
@@ -37,9 +37,12 @@ export function AttributesList({
   const { goToDetail } = useNavigateDataEntity()
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null)
 
-  function openDetails(id: string) {
-    goToDetail('attributes', id)
-  }
+  const openDetails = useCallback(
+    (id: string) => {
+      goToDetail('attributes', id)
+    },
+    [goToDetail],
+  )
 
   const columns = useMemo(
     () => [
@@ -72,7 +75,7 @@ export function AttributesList({
         cell: (item: Attribute) => <StatusBadge status={item.status} />,
       },
     ],
-    [t, tc],
+    [openDetails, t, tc],
   )
 
   function renderRowMenu(item: Attribute) {

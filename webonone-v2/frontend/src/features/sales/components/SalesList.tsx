@@ -46,10 +46,13 @@ export function SalesList({ items }: SalesListProps) {
     navigate(`/sales/${id}`)
   }, [navigate])
 
-  function paymentLabel(method: SaleListItem['paymentMethod']) {
-    if (!method) return null
-    return t(`payment.${method}`)
-  }
+  const paymentLabel = useCallback(
+    (method: SaleListItem['paymentMethod']) => {
+      if (!method) return null
+      return t(`payment.${method}`)
+    },
+    [t],
+  )
 
   function saleMetaLine(item: SaleListItem) {
     const payment = paymentLabel(item.paymentMethod)
@@ -130,7 +133,7 @@ export function SalesList({ items }: SalesListProps) {
         ),
       },
     ],
-    [gridThumbClassName, openBill, t, tc],
+    [gridThumbClassName, openBill, paymentLabel, t, tc],
   )
 
   function renderRowMenu(item: SaleListItem) {

@@ -109,23 +109,27 @@ export function CompanyCatalogItemsList({
     setSelectedVariantByItemId((prev) => ({ ...prev, [catalogItemId]: variantId }))
   }, [])
 
-  function stockMetaForItem(item: HydratedCatalogItem): ProductPickerStockDisplay | undefined {
-    return stockByProductId[item.id]
-  }
+  const stockMetaForItem = useCallback(
+    (item: HydratedCatalogItem): ProductPickerStockDisplay | undefined => stockByProductId[item.id],
+    [stockByProductId],
+  )
 
-  function renderItemRating(item: HydratedCatalogItem) {
-    const summary = reviewSummaries[item.id]
-    if (!summary || summary.count <= 0) return null
-    return (
-      <CatalogRatingSummary
-        className="mt-1"
-        averageRating={summary.averageRating}
-        reviewCount={summary.count}
-        countLabel={tr('listRatingCount', { count: summary.count })}
-        ratingLabel={tr('ratingLabel')}
-      />
-    )
-  }
+  const renderItemRating = useCallback(
+    (item: HydratedCatalogItem) => {
+      const summary = reviewSummaries[item.id]
+      if (!summary || summary.count <= 0) return null
+      return (
+        <CatalogRatingSummary
+          className="mt-1"
+          averageRating={summary.averageRating}
+          reviewCount={summary.count}
+          countLabel={tr('listRatingCount', { count: summary.count })}
+          ratingLabel={tr('ratingLabel')}
+        />
+      )
+    },
+    [reviewSummaries, tr],
+  )
 
   const columns = useMemo(
     () => [
@@ -390,13 +394,13 @@ export function CompanyCatalogItemsList({
       onOpen,
       onSelectVariant,
       previewMode,
+      renderItemRating,
       reviewSummaries,
       selectedVariantByItemId,
       showRatings,
-      stockByProductId,
+      stockMetaForItem,
       t,
       tc,
-      tr,
     ],
   )
 

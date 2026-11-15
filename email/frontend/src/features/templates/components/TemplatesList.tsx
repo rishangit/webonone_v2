@@ -56,7 +56,7 @@ export function TemplatesList({ templates, onEdit, onToggleActive, busyId }: Tem
         (iso) => formatDisplayDateTime(iso, i18n.language),
       ),
     ],
-    [goToDetail, i18n.language, t, tc],
+    [goToDetail, i18n.language, tc],
   )
 
   function renderRowMenu(template: EmailTemplate) {
