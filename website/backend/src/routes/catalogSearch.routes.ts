@@ -26,6 +26,9 @@ router.post(
   catalogSearchController.bookSessionToken,
 )
 
+/** Self-serve duration appointment booking (forward user JWT to WebOnOne). */
+router.post('/catalog/services/:id/appointments', catalogSearchController.bookDurationAppointment)
+
 /** Public catalog reviews (BFF → WebOnOne internal). */
 router.get('/catalog/:kind/:id/reviews', catalogSearchController.listCatalogReviews)
 

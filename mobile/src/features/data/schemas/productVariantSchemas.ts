@@ -10,6 +10,7 @@ export type ProductVariantWizardFormValues = {
   selectedValueByAttributeId: Record<string, string>
   name: string
   sku: string
+  barcode: string
 }
 
 export const EMPTY_PRODUCT_VARIANT_WIZARD_VALUES: ProductVariantWizardFormValues = {
@@ -17,6 +18,7 @@ export const EMPTY_PRODUCT_VARIANT_WIZARD_VALUES: ProductVariantWizardFormValues
   selectedValueByAttributeId: {},
   name: '',
   sku: '',
+  barcode: '',
 }
 
 export function multiValueAttributes(attributes: CatalogAttributeValue[]): CatalogAttributeValue[] {
@@ -58,9 +60,33 @@ export function productVariantWizardStep1Schema(attributes: CatalogAttributeValu
     })
 }
 
+function ean13CheckDigit(twelveDigits: string): string {
+  let sum = 0
+  for (let i = 0; i < 12; i++) {
+    const n = Number(twelveDigits[i])
+    sum += i % 2 === 0 ? n : n * 3
+  }
+  return String((10 - (sum % 10)) % 10)
+}
+
+export function generateVariantBarcode(): string {
+  const randomPart = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10)).join('')
+  const payload = `29${randomPart}`
+  return payload + ean13CheckDigit(payload)
+}
+
 export const productVariantWizardStep2Schema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(255),
   sku: z.string().trim().min(1, 'SKU is required').max(255),
+  barcode: z
+    .string()
+    .trim()
+    .max(32)
+    .optional()
+    .refine(
+      (value) => !value || (value.length >= 4 && /^[0-9A-Za-z\-]+$/.test(value)),
+      'Barcode must be 4–32 characters',
+    ),
 })
 
 export function toCreateProductVariantPayload(
@@ -69,6 +95,7 @@ export function toCreateProductVariantPayload(
 ): {
   name: string
   sku: string
+  barcode?: string
   kind: ProductVariantKind
   attribute_value_ids: string[]
 } {
@@ -79,9 +106,11 @@ export function toCreateProductVariantPayload(
           .filter((id): id is string => Boolean(id))
       : []
 
+  const barcode = values.barcode.trim()
   return {
     name: values.name.trim(),
     sku: values.sku.trim(),
+    ...(barcode ? { barcode } : {}),
     kind: values.kind,
     attribute_value_ids,
   }

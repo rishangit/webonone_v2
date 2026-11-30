@@ -168,8 +168,8 @@ export function CompanyProfilePage({
   const isOwnerTabs = variant === 'admin' || detail.role === 'company_admin'
 
   const overviewContent = (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <CompanyProfileCard
             detail={detail}
@@ -177,7 +177,7 @@ export function CompanyProfilePage({
             onEdit={() => openWizard(1)}
           />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
           <CompanyContactCard
             detail={detail}
             canEdit={canEdit}
@@ -186,7 +186,7 @@ export function CompanyProfilePage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-3">
         <div className="flex h-full min-h-[20rem] flex-col lg:col-span-2">
           <CompanyLocationCard
             detail={detail}
@@ -195,7 +195,7 @@ export function CompanyProfilePage({
             fillHeight
           />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
           <CompanyAddressCard
             detail={detail}
             canEdit={canEdit}
@@ -229,7 +229,7 @@ export function CompanyProfilePage({
         {adminTab === 'overview' ? (
           overviewContent
         ) : adminTab === 'gallery' ? (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-3">
             <CompanyGalleryCard
               companyId={companyId}
               galleryImages={detail.galleryImages ?? []}
@@ -238,7 +238,7 @@ export function CompanyProfilePage({
             />
           </div>
         ) : (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-3">
             <CompanyDataEntitiesCard
               companyId={companyId}
               dataEntities={detail.dataEntities ?? []}
@@ -285,7 +285,7 @@ export function CompanyProfilePage({
         </div>
       }
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
         {detailError ? (
           <Alert variant="destructive">
             <AlertDescription>{detailError}</AlertDescription>

@@ -3,7 +3,7 @@ name: details-page-cards
 description: >-
   Builds profile / entity details pages with FeaturePage and Card sections in a
   full-width 3-column layout (left stack span-2, right stack span-1), equal
-  gap-6, top-aligned columns, Back control, and one page-level Edit for all
+  gap-3, top-aligned columns, Back control, and one page-level Edit for all
   cards. Use when creating or editing details pages, profile pages, company
   profile, entity view/edit, or multi-section card layouts in any service
   frontend or UI Kit showcase.
@@ -39,6 +39,7 @@ Collection lists that lead to this page must wire **row body click → detail ro
 | `ImagePreview` | Logos / avatars — `src={null}` shows first-upload empty state ([image-preview.mdc](../../rules/image-preview.mdc)) |
 | Date values | [date-display skill](../date-display/SKILL.md) — **`Oct 10, 2026`** in read-only fields |
 | `Edit3` (lucide) | Edit icon in `actions` |
+| `DetailsPageGrid`, `DetailsPageColumn` | 3-column layout + column stacks (`gap-3`) |
 
 `CardTitle` → `className="text-lg"`.
 
@@ -47,10 +48,10 @@ Collection lists that lead to this page must wire **row body click → detail ro
 ```text
 FeaturePage
   onBack (icon before title) | view → Edit in actions | edit → Cancel + Save
-  Outer: grid items-start gap-6 lg:grid-cols-3
+  Outer: DetailsPageGrid
          (Form: also space-y-0)
-    Left:  flex flex-col gap-6 lg:col-span-2
-    Right: flex flex-col gap-6 lg:col-span-1
+    Left:  DetailsPageColumn variant="main"
+    Right: DetailsPageColumn variant="side"
 ```
 
 | Rule | Detail |

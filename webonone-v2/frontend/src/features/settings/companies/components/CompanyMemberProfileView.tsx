@@ -172,8 +172,8 @@ export function CompanyMemberProfileView({
   }
 
   const overviewContent = (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <CompanyProfileCard
             detail={detail}
@@ -181,7 +181,7 @@ export function CompanyMemberProfileView({
             onEdit={() => openWizard(1)}
           />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
           <CompanyContactCard
             detail={detail}
             canEdit={canEdit}
@@ -190,7 +190,7 @@ export function CompanyMemberProfileView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-3">
         <div className="flex h-full min-h-[20rem] flex-col lg:col-span-2">
           <CompanyLocationCard
             detail={detail}
@@ -199,7 +199,7 @@ export function CompanyMemberProfileView({
             fillHeight
           />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
           <CompanyAddressCard
             detail={detail}
             canEdit={canEdit}

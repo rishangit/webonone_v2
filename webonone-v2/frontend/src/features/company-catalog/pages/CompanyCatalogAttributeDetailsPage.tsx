@@ -204,8 +204,8 @@ export function CompanyCatalogAttributeDetailsPage() {
       ) : null}
 
       {attribute ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-          <div className="flex flex-col gap-6 lg:col-span-2">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+          <div className="flex flex-col gap-3 lg:col-span-2">
             <EditableSectionCard title={t('attributeDetail.values.title')} variant="list">
               {canEdit ? (
                 <div className="flex justify-end">
@@ -270,7 +270,7 @@ export function CompanyCatalogAttributeDetailsPage() {
             </EditableSectionCard>
           </div>
 
-          <div className="flex flex-col gap-6 lg:col-span-1">
+          <div className="flex flex-col gap-3 lg:col-span-1">
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">{t('attributeDetail.definition.title')}</CardTitle>

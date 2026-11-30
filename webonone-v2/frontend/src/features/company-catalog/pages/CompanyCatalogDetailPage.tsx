@@ -255,8 +255,8 @@ export function CompanyCatalogDetailPage({
     ) : null
 
   const serviceProfile = detail && kind === 'services' ? (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">
         <EditableSectionCard
           title={t('detail.serviceBasics.title')}
           description={t('detail.serviceBasics.description')}
@@ -291,7 +291,7 @@ export function CompanyCatalogDetailPage({
         {reviewsPanel}
         {memberReviewCard}
       </div>
-      <div className="flex flex-col gap-6 lg:col-span-1">
+      <div className="flex flex-col gap-3 lg:col-span-1">
         <CompanyServiceDetailOfferCard
           serviceId={id}
           companyId={companyId}
@@ -364,8 +364,8 @@ export function CompanyCatalogDetailPage({
   ) : null
 
   const genericProfile = detail && kind !== 'services' ? (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">
         <EditableSectionCard
           title={noun}
           description={t('detail.entityBasics.description')}
@@ -403,7 +403,7 @@ export function CompanyCatalogDetailPage({
         {reviewsPanel}
         {memberReviewCard}
       </div>
-      <div className="flex flex-col gap-6 lg:col-span-1">
+      <div className="flex flex-col gap-3 lg:col-span-1">
         {kind === 'products' ? (
           <CompanyProductDetailVariantPricingCard
             companyProductId={id}

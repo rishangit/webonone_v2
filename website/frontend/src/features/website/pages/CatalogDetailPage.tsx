@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Ticket } from 'lucide-react'
+import { CalendarPlus, Ticket } from 'lucide-react'
 import {
   Button,
   Card,
@@ -24,6 +24,7 @@ import { useWebsiteAuth } from '@/features/auth/context/WebsiteAuthContext'
 import { CatalogPublicProductVariantPricingCard } from '@/features/catalog/components/CatalogPublicProductVariantPricingCard'
 import { CatalogPublicServiceOfferCard } from '@/features/catalog/components/CatalogPublicServiceOfferCard'
 import { CatalogPublicReviewsPanel } from '@/features/catalog/components/CatalogPublicReviewsPanel'
+import { BookDurationAppointmentDialog } from '@/features/catalog/components/BookDurationAppointmentDialog'
 import { IssueTokenDialog } from '@/features/catalog/components/IssueTokenDialog'
 import { TokenWorkflowProgress } from '@/features/catalog/components/TokenWorkflowProgress'
 import { catalogApi } from '@/features/catalog/services/catalogApi'
@@ -122,6 +123,7 @@ export function CatalogDetailPage() {
   const [sessionsError, setSessionsError] = useState<string | null>(null)
   const [tokensBySessionKey, setTokensBySessionKey] = useState<Record<string, SessionTokenItem>>({})
   const [bookingTarget, setBookingTarget] = useState<BookingTarget | null>(null)
+  const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false)
   const [loginRequiredOpen, setLoginRequiredOpen] = useState(false)
   const [productOffer, setProductOffer] = useState<PublicProductVariantOffer | null>(null)
   const [productOfferLoading, setProductOfferLoading] = useState(false)
@@ -329,6 +331,40 @@ export function CatalogDetailPage() {
     })
   }
 
+  function handleBookAppointment() {
+    if (!item || item.kind !== 'services' || item.timeMode !== 'duration') return
+    if (!isAuthenticated || !accessToken || !user) {
+      setLoginRequiredOpen(true)
+      return
+    }
+    setAppointmentDialogOpen(true)
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('book') !== '1') return
+    if (!item || item.kind !== 'services' || item.timeMode !== 'duration') return
+    if (!isAuthenticated || !accessToken || !user) {
+      setLoginRequiredOpen(true)
+      return
+    }
+    setAppointmentDialogOpen(true)
+    params.delete('book')
+    const nextSearch = params.toString()
+    navigate(
+      { pathname: location.pathname, search: nextSearch ? `?${nextSearch}` : '' },
+      { replace: true },
+    )
+  }, [
+    accessToken,
+    isAuthenticated,
+    item,
+    location.pathname,
+    location.search,
+    navigate,
+    user,
+  ])
+
   const pageTitle = item?.name
     ?? (notFound ? t('notFound') : error ? t('somethingWrong') : t('loadingDetails'))
   const pageDescription = item?.companyName
@@ -349,6 +385,17 @@ export function CatalogDetailPage() {
         returnPath={detailReturnPath}
         description={t('loginRequired')}
       />
+
+      {item && item.kind === 'services' && item.timeMode === 'duration' && accessToken && user ? (
+        <BookDurationAppointmentDialog
+          open={appointmentDialogOpen}
+          serviceId={item.id}
+          serviceName={item.name}
+          durationMinutes={item.durationMinutes}
+          accessToken={accessToken}
+          onOpenChange={setAppointmentDialogOpen}
+        />
+      ) : null}
 
       {item && bookingTarget && accessToken && user ? (
         <IssueTokenDialog
@@ -416,8 +463,8 @@ export function CatalogDetailPage() {
                 </CardContent>
               </Card>
             ) : item ? (
-              <div className="grid items-start gap-6 lg:grid-cols-3">
-                <div className="flex flex-col gap-6 lg:col-span-2">
+              <div className="grid items-start gap-3 lg:grid-cols-3">
+                <div className="flex flex-col gap-3 lg:col-span-2">
                   <Card>
                     <CardHeader>
                       <CardTitle className="text-lg">{t('overview')}</CardTitle>
@@ -488,7 +535,7 @@ export function CatalogDetailPage() {
                   </Card>
                 </div>
 
-                <div className="flex flex-col gap-6 lg:col-span-1">
+                <div className="flex flex-col gap-3 lg:col-span-1">
                   {item.kind === 'products' ? (
                     <CatalogPublicProductVariantPricingCard
                       offer={productOffer}
@@ -517,6 +564,25 @@ export function CatalogDetailPage() {
                             <TagChip key={tag.id} name={tag.name} color={tag.color ?? ''} />
                           ))}
                         </div>
+                      </CardContent>
+                    </Card>
+                  ) : null}
+
+                  {item.kind === 'services' && item.timeMode === 'duration' ? (
+                    <Card variant="list">
+                      <CardHeader>
+                        <CardTitle className="text-lg">{t('appointmentBooking')}</CardTitle>
+                        <CardDescription>{t('appointmentBookingDescription')}</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <Button
+                          type="button"
+                          className="w-full gap-1.5"
+                          onClick={handleBookAppointment}
+                        >
+                          <CalendarPlus className="size-4" aria-hidden />
+                          {t('bookAppointment')}
+                        </Button>
                       </CardContent>
                     </Card>
                   ) : null}

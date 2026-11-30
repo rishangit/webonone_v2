@@ -112,6 +112,7 @@ export interface ProductVariant {
   productId: string
   name: string
   sku: string
+  barcode: string | null
   isDefault: boolean
   values: ProductVariantAttributeValue[]
   createdAt: string

@@ -91,21 +91,52 @@ export function hourSlotRange(day: Date, hour: number): { start: Date; end: Date
 }
 
 export const HOUR_HEIGHT_PX = 48
+const TIMELINE_MIN_EVENT_HEIGHT_PX = 18
+const DEFAULT_EVENT_DURATION_MINUTES = 30
 
-export function eventStyleInDay(event: FullCalendarEvent, day: Date): CSSProperties {
+const TIMELINE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  hour: 'numeric',
+  minute: '2-digit',
+}
+
+export function formatTimelineTimeRange(start: Date, end: Date, locale = 'en-US'): string {
+  const startLabel = start.toLocaleTimeString(locale, TIMELINE_TIME_OPTIONS)
+  const endLabel = end.toLocaleTimeString(locale, TIMELINE_TIME_OPTIONS)
+  return `${startLabel} – ${endLabel}`
+}
+
+export function eventTimelineLayoutInDay(
+  event: FullCalendarEvent,
+  day: Date,
+): { top: number; height: number } {
   const dayStart = startOfLocalDay(day)
   const dayEnd = addDays(dayStart, 1)
   const clipStart = event.start < dayStart ? dayStart : event.start
   const clipEnd = event.end > dayEnd ? dayEnd : event.end
   const startMinutes = (clipStart.getTime() - dayStart.getTime()) / (60 * 1000)
-  const endMinutes = (clipEnd.getTime() - dayStart.getTime()) / (60 * 1000)
-  const top = (startMinutes / 60) * HOUR_HEIGHT_PX
-  const height = Math.max(((endMinutes - startMinutes) / 60) * HOUR_HEIGHT_PX, 16)
-  return {
-    top,
-    height,
-    ...(event.color ? { backgroundColor: event.color } : {}),
+  let endMinutes = (clipEnd.getTime() - dayStart.getTime()) / (60 * 1000)
+  let durationMinutes = endMinutes - startMinutes
+  if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+    durationMinutes = DEFAULT_EVENT_DURATION_MINUTES
+    endMinutes = startMinutes + durationMinutes
   }
+  const top = (startMinutes / 60) * HOUR_HEIGHT_PX
+  const height = Math.max((durationMinutes / 60) * HOUR_HEIGHT_PX, TIMELINE_MIN_EVENT_HEIGHT_PX)
+  return { top, height }
+}
+
+export function eventStyleInDay(event: FullCalendarEvent, day: Date): CSSProperties {
+  const { top, height } = eventTimelineLayoutInDay(event, day)
+  return { top, height }
+}
+
+/** Vertical offset for the “now” line in day/week timelines; null when `day` is not today. */
+export function currentTimeLineTopPx(day: Date, now: Date): number | null {
+  if (!isToday(day)) return null
+  const dayStart = startOfLocalDay(day)
+  const minutes = (now.getTime() - dayStart.getTime()) / (60 * 1000)
+  if (minutes < 0 || minutes >= 24 * 60) return null
+  return (minutes / 60) * HOUR_HEIGHT_PX
 }
 
 export const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const

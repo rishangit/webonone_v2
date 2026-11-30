@@ -1,31 +1,44 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
   AlertDescription,
+  DatePicker,
   FeaturePage,
+  FormField,
+  ListFilterPanel,
+  ListFilterTrigger,
+  PriceDisplay,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  PriceDisplay,
+  useToast,
 } from '@webonone/ui-kit'
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks'
 import { usePlatformLoading } from '@/features/shell/context/PlatformLoadingContext'
 import { canAccessCompanySession } from '@/features/session/utils/canAccessCompanySession'
 import { formatLkr } from '@/shared/utils/formatMoney'
 import { analyticsActions } from '@/features/analytics/store'
-import { analyticsDateRange } from '@/features/analytics/utils/analyticsRange'
-import type { AnalyticsRangeKey, NamedAmount, NamedCount } from '@/features/analytics/types/analytics.types'
-import { ANALYTICS_RANGE_KEYS } from '@/features/analytics/schemas/analyticsRange'
+import {
+  analyticsDateRange,
+  analyticsYmdFromDate,
+} from '@/features/analytics/utils/analyticsRange'
+import type { NamedAmount, NamedCount } from '@/features/analytics/types/analytics.types'
+import {
+  ANALYTICS_FILTER_RANGE_KEYS,
+  type AnalyticsFilterRangeKey,
+} from '@/features/analytics/schemas/analyticsRange'
 import { StatCard } from '@/shared/components/StatCard'
 import { AnalyticsChartCard } from '@/features/analytics/components/AnalyticsChartCard'
 import { AnalyticsLineChart } from '@/features/analytics/components/charts/AnalyticsLineChart'
 import { AnalyticsPieChart } from '@/features/analytics/components/charts/AnalyticsPieChart'
 import { AnalyticsBarChart } from '@/features/analytics/components/charts/AnalyticsBarChart'
 
-const RANGE_KEYS = ANALYTICS_RANGE_KEYS
+function ymdToLocalDate(ymd: string): Date {
+  return new Date(`${ymd}T12:00:00`)
+}
 
 function hasPositive(values: Array<{ amount?: number; value?: number; count?: number; profit?: number }>): boolean {
   return values.some((item) => (item.amount ?? item.value ?? item.count ?? item.profit ?? 0) > 0)
@@ -49,13 +62,84 @@ function countsToBars(items: NamedCount[], labelOf: (key: string) => string) {
 
 export function AnalyticsPage() {
   const { t, i18n } = useTranslation('analytics')
+  const { toast } = useToast()
   const dispatch = useAppDispatch()
   const activeRole = useAppSelector((s) => s.sessionRole.activeRole)
   const activeCompanyId = useAppSelector((s) => s.sessionRole.activeCompanyId)
   const selectionComplete = useAppSelector((s) => s.sessionRole.selectionComplete)
   const { company, platform, status, error, lastFetchedAt } = useAppSelector((s) => s.analytics)
-  const [rangeKey, setRangeKey] = useState<AnalyticsRangeKey>('30d')
-  const range = useMemo(() => analyticsDateRange(rangeKey), [rangeKey])
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [appliedRangeKey, setAppliedRangeKey] = useState<AnalyticsFilterRangeKey>('30d')
+  const [appliedCustomFrom, setAppliedCustomFrom] = useState<string | undefined>()
+  const [appliedCustomTo, setAppliedCustomTo] = useState<string | undefined>()
+  const [draftRangeKey, setDraftRangeKey] = useState<AnalyticsFilterRangeKey>('30d')
+  const [draftCustomFrom, setDraftCustomFrom] = useState<Date | undefined>()
+  const [draftCustomTo, setDraftCustomTo] = useState<Date | undefined>()
+  const [filtersApplied, setFiltersApplied] = useState(false)
+
+  const range = useMemo(() => {
+    if (appliedRangeKey === 'custom') {
+      if (appliedCustomFrom && appliedCustomTo) {
+        return { from: appliedCustomFrom, to: appliedCustomTo }
+      }
+      return analyticsDateRange('30d')
+    }
+    return analyticsDateRange(appliedRangeKey)
+  }, [appliedCustomFrom, appliedCustomTo, appliedRangeKey])
+
+  useEffect(() => {
+    if (!filterOpen) return
+    setDraftRangeKey(appliedRangeKey)
+    if (appliedRangeKey === 'custom') {
+      setDraftCustomFrom(appliedCustomFrom ? ymdToLocalDate(appliedCustomFrom) : undefined)
+      setDraftCustomTo(appliedCustomTo ? ymdToLocalDate(appliedCustomTo) : undefined)
+    } else {
+      setDraftCustomFrom(undefined)
+      setDraftCustomTo(undefined)
+    }
+  }, [appliedCustomFrom, appliedCustomTo, appliedRangeKey, filterOpen])
+
+  function applyDateFilters() {
+    if (draftRangeKey === 'custom') {
+      const from = analyticsYmdFromDate(draftCustomFrom)
+      const to = analyticsYmdFromDate(draftCustomTo)
+      if (!from || !to) {
+        toast({
+          title: t('filterCustomRangeRequired'),
+          variant: 'destructive',
+        })
+        return
+      }
+      if (to < from) {
+        toast({
+          title: t('filterCustomRangeOrder'),
+          variant: 'destructive',
+        })
+        return
+      }
+      setAppliedRangeKey('custom')
+      setAppliedCustomFrom(from)
+      setAppliedCustomTo(to)
+      setFiltersApplied(true)
+      setFilterOpen(false)
+      return
+    }
+    setAppliedRangeKey(draftRangeKey)
+    setAppliedCustomFrom(undefined)
+    setAppliedCustomTo(undefined)
+    setFiltersApplied(true)
+    setFilterOpen(false)
+  }
+
+  function clearDateFilters() {
+    setAppliedRangeKey('30d')
+    setAppliedCustomFrom(undefined)
+    setAppliedCustomTo(undefined)
+    setDraftRangeKey('30d')
+    setDraftCustomFrom(undefined)
+    setDraftCustomTo(undefined)
+    setFiltersApplied(false)
+  }
 
   const isSuperAdmin = activeRole === 'super_admin'
   const isCompanyAdmin = activeRole === 'company_admin'
@@ -95,39 +179,80 @@ export function AnalyticsPage() {
     )
   }, [selectionComplete, isSuperAdmin, hasCompany, range.from, range.to, sessionKey, dispatch])
 
-  const rangeSelect = (
-    <Select value={rangeKey} onValueChange={(value) => setRangeKey(value as AnalyticsRangeKey)}>
-      <SelectTrigger className="w-48" aria-label={t('range.aria')}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {RANGE_KEYS.map((key) => (
-          <SelectItem key={key} value={key}>
-            {t(`range.${key}`)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+  const pageActions = (
+    <ListFilterTrigger
+      active={filterOpen || filtersApplied}
+      onClick={() => setFilterOpen(!filterOpen)}
+      aria-label={t('filterAria')}
+    />
   )
 
-  if (selectionComplete && !isSuperAdmin && !hasCompany) {
-    return (
-      <FeaturePage title={t('title')} description={t('description')} actions={rangeSelect}>
-        <Alert>
-          <AlertDescription>{t('needCompany')}</AlertDescription>
-        </Alert>
-      </FeaturePage>
-    )
-  }
-
-  if (isSuperAdmin) {
-    return (
-      <FeaturePage title={t('title')} description={t('platformDescription')} actions={rangeSelect}>
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+  const filterPanel = (
+    <ListFilterPanel
+      open={filterOpen}
+      onOpenChange={setFilterOpen}
+      title={t('filterTitle')}
+      onApply={applyDateFilters}
+      onClear={clearDateFilters}
+    >
+      <div className="grid gap-4">
+        <FormField label={t('filterDateRange')} htmlFor="analytics-date-range">
+          <Select
+            value={draftRangeKey}
+            onValueChange={(value) => setDraftRangeKey(value as AnalyticsFilterRangeKey)}
+          >
+            <SelectTrigger id="analytics-date-range" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ANALYTICS_FILTER_RANGE_KEYS.map((key) => (
+                <SelectItem key={key} value={key}>
+                  {t(`range.${key}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+        {draftRangeKey === 'custom' ? (
+          <>
+            <FormField label={t('filterFrom')} htmlFor="analytics-filter-from">
+              <DatePicker
+                id="analytics-filter-from"
+                withIcon
+                value={draftCustomFrom}
+                onChange={setDraftCustomFrom}
+                placeholder={t('filterFrom')}
+              />
+            </FormField>
+            <FormField label={t('filterTo')} htmlFor="analytics-filter-to">
+              <DatePicker
+                id="analytics-filter-to"
+                withIcon
+                value={draftCustomTo}
+                onChange={setDraftCustomTo}
+                placeholder={t('filterTo')}
+              />
+            </FormField>
+          </>
         ) : null}
+      </div>
+    </ListFilterPanel>
+  )
+
+  const pageDescription =
+    isSuperAdmin && selectionComplete ? t('platformDescription') : t('description')
+
+  let body: ReactNode = null
+
+  if (selectionComplete && !isSuperAdmin && !hasCompany) {
+    body = (
+      <Alert>
+        <AlertDescription>{t('needCompany')}</AlertDescription>
+      </Alert>
+    )
+  } else if (isSuperAdmin) {
+    body = (
+      <>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard title={t('kpis.companies')} value={platform?.kpis.companyCount ?? '—'} />
           <StatCard title={t('kpis.staff')} value={platform?.kpis.staffCount ?? '—'} />
@@ -153,23 +278,17 @@ export function AnalyticsPage() {
             />
           </AnalyticsChartCard>
         </div>
-      </FeaturePage>
+      </>
     )
-  }
+  } else {
+    const catalogMix = amountsToPie(company?.revenueByKind ?? [], (key) => t(`kind.${key}`))
+    const paymentMix = amountsToPie(company?.revenueByPaymentMethod ?? [], (key) => t(`payment.${key}`))
+    const runStatus = countsToPie(company?.eventRunStatus ?? [], (key) => t(`runStatus.${key}`))
+    const tokenBars = countsToBars(company?.tokenStatus ?? [], (key) => t(`tokenStatus.${key}`))
 
-  const catalogMix = amountsToPie(company?.revenueByKind ?? [], (key) => t(`kind.${key}`))
-  const paymentMix = amountsToPie(company?.revenueByPaymentMethod ?? [], (key) => t(`payment.${key}`))
-  const runStatus = countsToPie(company?.eventRunStatus ?? [], (key) => t(`runStatus.${key}`))
-  const tokenBars = countsToBars(company?.tokenStatus ?? [], (key) => t(`tokenStatus.${key}`))
-
-  return (
-    <FeaturePage title={t('title')} description={t('description')} actions={rangeSelect}>
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    body = (
+      <>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {showRevenue ? (
           <>
             <StatCard
@@ -311,6 +430,24 @@ export function AnalyticsPage() {
           />
         </AnalyticsChartCard>
       </div>
+      </>
+    )
+  }
+
+  const showError =
+    error &&
+    (isSuperAdmin || hasCompany) &&
+    !(selectionComplete && !isSuperAdmin && !hasCompany)
+
+  return (
+    <FeaturePage title={t('title')} description={pageDescription} actions={pageActions}>
+      {filterPanel}
+      {showError ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      {body}
     </FeaturePage>
   )
 }

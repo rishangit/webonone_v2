@@ -19,7 +19,10 @@ import {
   updateCatalogBodySchema,
   updateCatalogGalleryBodySchema,
 } from '../schemas/catalog.schema.js'
-import { createProductVariantBodySchema } from '../schemas/productVariants.schema.js'
+import {
+  createProductVariantBodySchema,
+  updateProductVariantBodySchema,
+} from '../schemas/productVariants.schema.js'
 import { createServiceBodySchema, updateServiceBodySchema } from '../schemas/services.schema.js'
 
 function catalogRoutes(
@@ -104,6 +107,12 @@ function catalogRoutes(
 const router = Router()
 
 router.get(
+  '/product-variants/by-barcode/:barcode',
+  requireAuth,
+  productVariantsController.getByBarcode,
+)
+
+router.get(
   '/products/:id/variants',
   requireAuth,
   productVariantsController.list,
@@ -119,6 +128,13 @@ router.post(
   requireCompanyAdminOrSuperAdmin,
   validateBody(createProductVariantBodySchema),
   productVariantsController.create,
+)
+router.patch(
+  '/products/:id/variants/:variantId',
+  requireAuth,
+  requireCompanyAdminOrSuperAdmin,
+  validateBody(updateProductVariantBodySchema),
+  productVariantsController.update,
 )
 router.delete(
   '/products/:id/variants/:variantId',

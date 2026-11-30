@@ -22,8 +22,8 @@ export function ColorLibraryItemEditor({
   const { t } = useTranslation('website')
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">
         <EditableSectionCard
           title={t('paletteColorsListTitle')}
           description={t('paletteColorsListDescription')}
@@ -51,7 +51,7 @@ export function ColorLibraryItemEditor({
           </ItemList>
         </EditableSectionCard>
       </div>
-      <div className="flex flex-col gap-6 lg:col-span-1">
+      <div className="flex flex-col gap-3 lg:col-span-1">
         <EditableSectionCard
           title={t('paletteOverviewTitle')}
           description={t('paletteOverviewDescription')}

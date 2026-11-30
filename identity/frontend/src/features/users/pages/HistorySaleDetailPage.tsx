@@ -91,8 +91,8 @@ export function HistorySaleDetailPage() {
       onBack={backToUser}
       backLabel={t('common:back')}
     >
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
+        <div className="flex flex-col gap-3 lg:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">{t('history.saleLinesTitle')}</CardTitle>
@@ -140,7 +140,7 @@ export function HistorySaleDetailPage() {
             </CardContent>
           </Card>
         </div>
-        <div className="flex flex-col gap-6 lg:col-span-1">
+        <div className="flex flex-col gap-3 lg:col-span-1">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">{t('history.saleDetailsTitle')}</CardTitle>

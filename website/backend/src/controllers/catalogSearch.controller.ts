@@ -121,6 +121,46 @@ export async function getMySessionToken(req: Request, res: Response, next: NextF
   }
 }
 
+export async function bookDurationAppointment(req: Request, res: Response, next: NextFunction) {
+  const accessToken = getBearer(req)
+  if (!accessToken) {
+    res.status(401).json({ message: 'Missing or invalid authorization header', code: 'UNAUTHORIZED' })
+    return
+  }
+  const body = req.body as {
+    starts_on?: string
+    start_time?: string
+    recurrence?: string
+    recurrence_until?: string
+    staff_id?: string
+  }
+  if (
+    typeof body.starts_on !== 'string' ||
+    typeof body.start_time !== 'string' ||
+    typeof body.recurrence !== 'string' ||
+    typeof body.recurrence_until !== 'string'
+  ) {
+    res.status(400).json({ message: 'Invalid appointment body', code: 'BAD_REQUEST' })
+    return
+  }
+  try {
+    const item = await webononeCatalogClient.bookDurationAppointment(
+      String(req.params.id),
+      accessToken,
+      {
+        starts_on: body.starts_on,
+        start_time: body.start_time,
+        recurrence: body.recurrence,
+        recurrence_until: body.recurrence_until,
+        staff_id: typeof body.staff_id === 'string' ? body.staff_id : undefined,
+      },
+    )
+    res.status(201).json(item)
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function bookSessionToken(req: Request, res: Response, next: NextFunction) {
   const accessToken = getBearer(req)
   if (!accessToken) {

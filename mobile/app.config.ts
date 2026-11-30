@@ -44,6 +44,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     googleServicesFile: './google-services.json',
     permissions: [
+      'android.permission.CAMERA',
       'android.permission.SEND_SMS',
       'android.permission.READ_PHONE_STATE',
       'android.permission.FOREGROUND_SERVICE',
@@ -57,6 +58,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-router',
+    [
+      'expo-camera',
+      {
+        cameraPermission: 'Allow WebOnOne to scan product barcodes at the register.',
+      },
+    ],
     'expo-secure-store',
     '@react-native-google-signin/google-signin',
     [

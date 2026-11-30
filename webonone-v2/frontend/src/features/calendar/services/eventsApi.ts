@@ -26,6 +26,10 @@ export const eventsApi = {
   async list(query: CatalogListQuery): Promise<PaginatedResult<CompanyEvent>> {
     const params = new URLSearchParams()
     if (query.q) params.set('q', query.q)
+    const from = query.extra?.from
+    const to = query.extra?.to
+    if (from) params.set('from', from)
+    if (to) params.set('to', to)
     params.set('page', String(query.page ?? 1))
     params.set('pageSize', String(query.pageSize ?? 20))
     const qs = params.toString()
@@ -53,6 +57,28 @@ export const eventsApi = {
       ? `/me/events/${encodeURIComponent(id)}`
       : `/company/events/${encodeURIComponent(id)}`
     return apiClient<CompanyEvent>(path)
+  },
+
+  confirmPendingAppointments(eventId: string): Promise<CompanyEvent> {
+    return apiClient<CompanyEvent>(
+      `/company/events/${encodeURIComponent(eventId)}/confirm-pending`,
+      { method: 'POST' },
+    )
+  },
+
+  addSession(
+    eventId: string,
+    body: {
+      starts_on: string
+      start_time: string
+      recurrence?: CompanyEvent['recurrence']
+      recurrence_until?: string
+    },
+  ): Promise<CompanyEvent> {
+    return apiClient<CompanyEvent>(`/company/events/${encodeURIComponent(eventId)}/sessions`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    })
   },
 
   create(body: CreateCompanyEventBody): Promise<CompanyEvent> {

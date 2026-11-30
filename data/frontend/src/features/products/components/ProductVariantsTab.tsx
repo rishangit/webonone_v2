@@ -39,6 +39,7 @@ export function ProductVariantsTab({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [editVariantId, setEditVariantId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<ProductVariant | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -143,15 +144,24 @@ export function ProductVariantsTab({
                     {rowBody}
                   </button>
                 </ItemListContent>
-                {canEdit && !variant.isDefault ? (
+                {canEdit ? (
                   <ItemListMenu ariaLabel={t('variant.actionsFor', { name: variant.name })}>
                     <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      disabled={busy}
-                      onClick={() => setPendingDelete(variant)}
+                      onClick={() => {
+                        setEditVariantId(variant.id)
+                      }}
                     >
-                      {t('common:delete')}
+                      {t('common:edit')}
                     </DropdownMenuItem>
+                    {!variant.isDefault ? (
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        disabled={busy}
+                        onClick={() => setPendingDelete(variant)}
+                      >
+                        {t('common:delete')}
+                      </DropdownMenuItem>
+                    ) : null}
                   </ItemListMenu>
                 ) : null}
               </ItemListItem>
@@ -170,6 +180,25 @@ export function ProductVariantsTab({
           existingVariants={items}
           onOpenChange={setDialogOpen}
           onSaved={() => {
+            void load()
+          }}
+        />
+      ) : null}
+
+      {editVariantId ? (
+        <ProductVariantFormDialog
+          open
+          productId={productId}
+          productName={productName}
+          attributes={attributes}
+          hasDefaultVariant={hasDefaultVariant}
+          existingVariants={items}
+          variantId={editVariantId}
+          onOpenChange={(next) => {
+            if (!next) setEditVariantId(null)
+          }}
+          onSaved={() => {
+            setEditVariantId(null)
             void load()
           }}
         />

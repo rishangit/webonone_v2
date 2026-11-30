@@ -22,6 +22,7 @@ import { formatCalendarYmd } from '@/shared/utils/formatLocaleDate'
 import { overlayIdentityFromSessionUser } from '@/shared/utils/overlayIdentityFromSessionUser'
 
 const RUN_STATUS_VARIANT: Record<SessionRunStatus, StatusTagVariant> = {
+  pending: 'pending',
   scheduled: 'pending',
   started: 'verified',
   ended: 'member',

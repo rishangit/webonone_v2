@@ -1243,6 +1243,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
               )
             : null
         }
+        breakpoint={breakpoint}
         onOpenChange={(open) => {
           if (!open) setBlockSettings(null)
         }}
@@ -1256,6 +1257,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
                 blockId,
                 (item) => ({
                   ...item,
+                  layout: patch.layout ?? item.layout,
                   backgroundColor: patch.backgroundColor,
                   borderColor: patch.borderColor,
                   backgroundColorIndex: patch.backgroundColorIndex,
@@ -1278,6 +1280,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
           setDocument(
             updateBlockById(document, blockId, (item) => ({
               ...item,
+              layout: patch.layout ?? item.layout,
               backgroundColor: patch.backgroundColor,
               borderColor: patch.borderColor,
               backgroundColorIndex: patch.backgroundColorIndex,

@@ -28,6 +28,7 @@ type DashboardEventListProps = {
 }
 
 const RUN_STATUS_VARIANT: Record<SessionRunStatus, StatusTagVariant> = {
+  pending: 'pending',
   scheduled: 'pending',
   started: 'verified',
   ended: 'member',

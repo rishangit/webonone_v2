@@ -6,6 +6,7 @@ import type {
   NearbyCatalogResult,
   CatalogSessionItem,
   PublicProductVariantOffer,
+  DurationAppointmentItem,
   SessionTokenItem,
 } from '../types/catalog.types'
 
@@ -197,5 +198,30 @@ export const catalogApi = {
       throw await parseError(res, 'Failed to issue token')
     }
     return (await res.json()) as SessionTokenItem
+  },
+
+  async bookDurationAppointment(
+    serviceId: string,
+    accessToken: string,
+    body: {
+      starts_on: string
+      start_time: string
+      recurrence: string
+      recurrence_until: string
+      staff_id?: string
+    },
+  ): Promise<DurationAppointmentItem> {
+    const res = await fetch(`${API_BASE}/catalog/services/${encodeURIComponent(serviceId)}/appointments`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+    if (!res.ok) {
+      throw await parseError(res, 'Failed to book appointment')
+    }
+    return (await res.json()) as DurationAppointmentItem
   },
 }

@@ -25,6 +25,7 @@
     "redux": "^5.0.1",
     "redux-observable": "3.0.0-rc.3",
     "rxjs": "^7.8.2",
+    "@zxing/browser": "^0.1.5",
     "zod": "^3.25.76",
     "@webonone/i18n": "*",
     "i18next": "^25.3.2",

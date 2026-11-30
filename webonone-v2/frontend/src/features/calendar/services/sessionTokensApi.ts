@@ -52,6 +52,13 @@ export const sessionTokensApi = {
     )
   },
 
+  confirmSchedule(eventId: string, occurrenceDate: string): Promise<SessionDetail> {
+    return apiClient<SessionDetail>(
+      `/company/events/${encodeURIComponent(eventId)}/sessions/${encodeURIComponent(occurrenceDate)}/confirm`,
+      { method: 'POST' },
+    )
+  },
+
   start(eventId: string, occurrenceDate: string): Promise<SessionDetail> {
     return apiClient<SessionDetail>(
       `/company/events/${encodeURIComponent(eventId)}/sessions/${encodeURIComponent(occurrenceDate)}/start`,

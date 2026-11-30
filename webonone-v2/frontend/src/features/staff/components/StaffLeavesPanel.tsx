@@ -77,7 +77,7 @@ export function StaffLeavesPanel({ staff, canManage }: StaffLeavesPanelProps) {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex w-full flex-wrap items-center justify-end gap-2">
         <ListFilterTrigger
-          active={hasActiveFilters}
+          active={list.filterOpen || hasActiveFilters}
           onClick={() => list.setFilterOpen(true)}
           aria-label={t('leaves.filterStatus')}
         />

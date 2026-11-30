@@ -31,6 +31,12 @@ export function ProductVariantWizardStepSummary({
           <p className="text-xs font-medium text-muted-foreground">{t('variant.sku')}</p>
           <p className="text-sm text-foreground">{values.sku || t('noDescription')}</p>
         </div>
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">{t('variant.barcode')}</p>
+          <p className="text-sm text-foreground">
+            {values.barcode.trim() ? values.barcode : t('variant.barcodePlaceholder')}
+          </p>
+        </div>
       </div>
 
       <div className="space-y-3 rounded-lg border border-[hsl(var(--glass-border))] bg-[hsl(var(--glass-bg))] p-4">

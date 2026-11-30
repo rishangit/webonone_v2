@@ -218,9 +218,9 @@ export function WebsiteElementEditorTabs({
   )
 
   const tabWithPreview = (content: React.ReactNode) => (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">{content}</div>
-      <div className="flex flex-col gap-6 lg:col-span-1">{previewCard}</div>
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">{content}</div>
+      <div className="flex flex-col gap-3 lg:col-span-1">{previewCard}</div>
     </div>
   )
 

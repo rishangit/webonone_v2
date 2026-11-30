@@ -13,8 +13,16 @@
     "7d": "පසුගිය දින 7",
     "30d": "පසුගිය දින 30",
     "90d": "පසුගිය දින 90",
-    "year": "පසුගිය මාස 12"
+    "year": "පසුගිය මාස 12",
+    "custom": "අභිරුචි පරාසය"
   },
+  "filterTitle": "පෙරහන්",
+  "filterAria": "විශ්ලේෂණ පෙරහන්",
+  "filterDateRange": "දින පරාසය",
+  "filterFrom": "සිට",
+  "filterTo": "දක්වා",
+  "filterCustomRangeRequired": "ආරම්භ සහ අවසන් දින යන දෙකම තෝරන්න.",
+  "filterCustomRangeOrder": "අවසන් දිනය ආරම්භ දිනයට හෝ ඊට පසුව විය යුතුය.",
   "kpis": {
     "revenue": "විකුණුම් ආදායම",
     "profit": "ලාභය",

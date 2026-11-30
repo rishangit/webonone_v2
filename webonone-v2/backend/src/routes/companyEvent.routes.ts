@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth.js'
 import { requireCompanySession } from '../middleware/requireCompanySession.js'
 import { validateBody } from '../middleware/validateBody.js'
 import {
+  addDurationEventSessionBodySchema,
   createCompanyEventBodySchema,
   createSessionTokenBodySchema,
   changeSessionScheduleBodySchema,
@@ -40,6 +41,17 @@ router.post(
   companyEventController.createEvent,
 )
 router.get('/company/events/:id', requireCompanySession, companyEventController.getEvent)
+router.post(
+  '/company/events/:id/confirm-pending',
+  requireCompanySession,
+  companyEventController.confirmEventPendingAppointments,
+)
+router.post(
+  '/company/events/:id/sessions',
+  requireCompanySession,
+  validateBody(addDurationEventSessionBodySchema),
+  companyEventController.addDurationEventSession,
+)
 router.patch(
   '/company/events/:id',
   requireCompanySession,
@@ -52,6 +64,11 @@ router.get(
   '/company/events/:eventId/sessions/:occurrenceDate',
   requireCompanySession,
   companyEventController.getSession,
+)
+router.post(
+  '/company/events/:eventId/sessions/:occurrenceDate/confirm',
+  requireCompanySession,
+  companyEventController.confirmSession,
 )
 router.post(
   '/company/events/:eventId/sessions/:occurrenceDate/start',

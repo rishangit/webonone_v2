@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { View } from 'react-native'
+import { ScanLine } from 'lucide-react-native'
 import { useTranslation } from 'react-i18next'
 import {
   Body,
@@ -15,6 +16,7 @@ import {
 import { mapZodIssuesToFieldErrors } from '@/features/data/schemas/dataSchemas'
 import {
   EMPTY_PRODUCT_VARIANT_WIZARD_VALUES,
+  generateVariantBarcode,
   generateVariantSku,
   multiValueAttributes,
   productVariantWizardStep1Schema,
@@ -24,6 +26,7 @@ import {
   type ProductVariantWizardFormValues,
   type ProductVariantWizardStep,
 } from '@/features/data/schemas/productVariantSchemas'
+import { BarcodeScannerSheet } from '@/features/sales/components/BarcodeScannerSheet'
 import { dataAdminApi } from '@/shared/services/dataAdminApi'
 import type { CatalogAttributeValue } from '@/shared/types/data.types'
 
@@ -53,6 +56,7 @@ export function ProductVariantFormDialog({
   const [values, setValues] = useState<ProductVariantWizardFormValues>(EMPTY_PRODUCT_VARIANT_WIZARD_VALUES)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({})
   const [saving, setSaving] = useState(false)
+  const [barcodeScanOpen, setBarcodeScanOpen] = useState(false)
 
   const multi = useMemo(() => multiValueAttributes(attributes), [attributes])
 
@@ -107,6 +111,7 @@ export function ProductVariantFormDialog({
     step === 1 ? t('variant.wizardStepType') : step === 2 ? t('variant.wizardStepIdentity') : t('variant.wizardStepSummary')
 
   return (
+    <>
     <CustomDialog
       open={open}
       onOpenChange={onOpenChange}
@@ -202,41 +207,86 @@ export function ProductVariantFormDialog({
       {step === 2 ? (
         <View className="gap-4">
           <FormField label={t('variant.nameLabel')} required error={fieldErrors.name}>
-            <TextField
-              value={values.name}
-              onChangeText={(name) => setValues((current) => ({ ...current, name }))}
-            />
+            <View className="flex-row items-center gap-2">
+              <View className="min-w-0 flex-1">
+                <TextField
+                  value={values.name}
+                  onChangeText={(name) => setValues((current) => ({ ...current, name }))}
+                />
+              </View>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onPress={() =>
+                  setValues((current) => ({
+                    ...current,
+                    name: suggestVariantName(current, attributes),
+                  }))
+                }
+              >
+                {t('variant.suggest')}
+              </Button>
+            </View>
           </FormField>
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() =>
-              setValues((current) => ({
-                ...current,
-                name: suggestVariantName(current, attributes),
-              }))
-            }
-          >
-            {t('variant.suggest')}
-          </Button>
           <FormField label={t('variant.sku')} required error={fieldErrors.sku}>
-            <TextField
-              value={values.sku}
-              onChangeText={(sku) => setValues((current) => ({ ...current, sku }))}
-            />
+            <View className="flex-row items-center gap-2">
+              <View className="min-w-0 flex-1">
+                <TextField
+                  value={values.sku}
+                  onChangeText={(sku) => setValues((current) => ({ ...current, sku }))}
+                />
+              </View>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onPress={() =>
+                  setValues((current) => ({
+                    ...current,
+                    sku: generateVariantSku(productName),
+                  }))
+                }
+              >
+                {t('variant.generate')}
+              </Button>
+            </View>
           </FormField>
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() =>
-              setValues((current) => ({
-                ...current,
-                sku: generateVariantSku(productName),
-              }))
-            }
-          >
-            {t('variant.generate')}
-          </Button>
+          <FormField label={t('variant.barcode')} error={fieldErrors.barcode}>
+            <View className="gap-2">
+              <View className="flex-row items-center gap-2">
+                <View className="min-w-0 flex-1">
+                  <TextField
+                    value={values.barcode}
+                    onChangeText={(barcode) => setValues((current) => ({ ...current, barcode }))}
+                    placeholder={t('variant.barcodePlaceholder')}
+                  />
+                </View>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onPress={() =>
+                    setValues((current) => ({
+                      ...current,
+                      barcode: generateVariantBarcode(),
+                    }))
+                  }
+                >
+                  {t('variant.generateBarcode')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onPress={() => setBarcodeScanOpen(true)}
+                >
+                  <ScanLine size={16} color="currentColor" />
+                  {t('variant.scanBarcode')}
+                </Button>
+              </View>
+            </View>
+          </FormField>
         </View>
       ) : null}
 
@@ -250,5 +300,11 @@ export function ProductVariantFormDialog({
         </View>
       ) : null}
     </CustomDialog>
+    <BarcodeScannerSheet
+      open={barcodeScanOpen}
+      onOpenChange={setBarcodeScanOpen}
+      onScan={(code) => setValues((current) => ({ ...current, barcode: code }))}
+    />
+    </>
   )
 }

@@ -123,16 +123,38 @@ export const dataAdminApi = {
     return client<{ items: ProductVariant[] }>(`/products/${productId}/variants`)
   },
 
+  getProductVariantByBarcode(barcode: string) {
+    return client<ProductVariant>(
+      `/product-variants/by-barcode/${encodeURIComponent(barcode)}`,
+    )
+  },
+
   createProductVariant(
     productId: string,
     body: {
       name: string
       sku: string
+      barcode?: string
       kind: 'default' | 'custom'
       attribute_value_ids?: string[]
     },
   ) {
     return client<ProductVariant>(`/products/${productId}/variants`, { method: 'POST', body })
+  },
+
+  updateProductVariant(
+    productId: string,
+    variantId: string,
+    body: {
+      name: string
+      sku: string
+      barcode?: string
+    },
+  ) {
+    return client<ProductVariant>(`/products/${productId}/variants/${variantId}`, {
+      method: 'PATCH',
+      body,
+    })
   },
 
   deleteProductVariant(productId: string, variantId: string) {

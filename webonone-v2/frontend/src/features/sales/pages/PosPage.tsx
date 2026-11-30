@@ -204,8 +204,8 @@ export function PosPage() {
         </Alert>
       ) : null}
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
+        <div className="flex flex-col gap-3 lg:col-span-2">
           <Card variant="list">
             <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
               <CardTitle className="text-lg">{t('pos.cartTitle')}</CardTitle>
@@ -236,7 +236,7 @@ export function PosPage() {
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6 lg:col-span-1">
+        <div className="flex flex-col gap-3 lg:col-span-1">
           <Card variant="list">
             <CardHeader>
               <CardTitle className="text-lg">{t('pos.customerTitle')}</CardTitle>

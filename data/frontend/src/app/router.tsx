@@ -113,6 +113,11 @@ const ProductVariantFormEmbedPage = lazy(() =>
     default: m.ProductVariantFormEmbedPage,
   })),
 )
+const ProductVariantEditFormEmbedPage = lazy(() =>
+  import('@/features/products/pages/ProductVariantEditFormEmbedPage').then((m) => ({
+    default: m.ProductVariantEditFormEmbedPage,
+  })),
+)
 const UserSelectEmbedPage = lazy(() =>
   import('@/features/identity/pages/UserSelectEmbedPage').then((m) => ({
     default: m.UserSelectEmbedPage,
@@ -271,6 +276,10 @@ export function App() {
           {embedDialogRoute(
             '/embed/dialogs/products/:productId/variants/create',
             ProductVariantFormEmbedPage,
+          )}
+          {embedDialogRoute(
+            '/embed/dialogs/products/:productId/variants/:variantId/edit',
+            ProductVariantEditFormEmbedPage,
           )}
           {embedDialogRoute('/embed/dialogs/users/select', UserSelectEmbedPage)}
           {embedDialogRoute('/embed/dialogs/catalog/:kind/select', CatalogLibrarySelectEmbedPage)}

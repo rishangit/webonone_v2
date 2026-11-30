@@ -27,6 +27,8 @@ import { PosCartList } from '@/features/sales/components/PosCartList'
 import { PosItemPickerDialog } from '@/features/sales/components/PosItemPickerDialog'
 import { PosNewCustomerDialog } from '@/features/sales/components/PosNewCustomerDialog'
 import { PosProductVariantDialog } from '@/features/sales/components/PosProductVariantDialog'
+import { BarcodeScannerSheet } from '@/features/sales/components/BarcodeScannerSheet'
+import { usePosBarcodeScan } from '@/features/sales/hooks/usePosBarcodeScan'
 import { usePosProductPick } from '@/features/sales/hooks/usePosProductPick'
 import { createSaleBodySchema } from '@/features/sales/schemas/salesSchemas'
 import { salesApi } from '@/features/sales/services/salesApi'
@@ -71,6 +73,8 @@ export function PosScreen() {
   const addCartLine = useCallback((line: PosCartLine) => {
     setLines((prev) => [...prev, line])
   }, [])
+
+  const { scanOpen, setScanOpen, resolving, handleScan } = usePosBarcodeScan({ onAddLine: addCartLine })
 
   const {
     handlePick,
@@ -140,9 +144,12 @@ export function PosScreen() {
       ) : null}
 
       <Card className="gap-3">
-        <View className="flex-row items-start justify-between gap-2">
-          <Subheading>Items</Subheading>
-          <ListAddButton onPress={() => setItemOpen(true)}>Add item</ListAddButton>
+        <View className="flex-row flex-wrap items-start justify-end gap-2">
+          <Subheading className="mr-auto flex-1">Items</Subheading>
+          <Button variant="outline" size="sm" onPress={() => setScanOpen(true)} disabled={resolving}>
+            {t('pos.scanBarcode')}
+          </Button>
+          <ListAddButton onPress={() => setItemOpen(true)}>{t('pos.addItem')}</ListAddButton>
         </View>
         <PosCartList
           lines={lines}
@@ -257,6 +264,7 @@ export function PosScreen() {
           }}
         />
       ) : null}
+      <BarcodeScannerSheet open={scanOpen} onOpenChange={setScanOpen} onScan={(code) => void handleScan(code)} />
     </FeatureScreen>
   )
 }

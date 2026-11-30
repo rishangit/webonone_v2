@@ -27,7 +27,9 @@ import type {
   WebsiteTheme,
 } from '../types'
 import { AddonDataBindingFields } from './AddonDataBindingFields'
+import { ADDON_LAYOUT_LIMITS, resolveLayoutRect, writeLayoutRect } from '../document/layout'
 import { ElementChromeSettingsFields } from './ElementChromeSettingsFields'
+import { ElementLayoutGridFields } from './ElementLayoutGridFields'
 
 export const ADDON_SETTINGS_DIALOG_SIZE = {
   sizeWidth: 'medium' as const,
@@ -177,6 +179,18 @@ export function AddonSettingsDialog({
               ) : null}
             </TabsContent>
             <TabsContent value="settings" className="space-y-4">
+              <ElementLayoutGridFields
+                rect={resolveLayoutRect(draft.layout, breakpoint)}
+                limits={ADDON_LAYOUT_LIMITS}
+                onChange={(nextRect) =>
+                  setDraft({
+                    ...draft,
+                    layout: writeLayoutRect(draft.layout, breakpoint, nextRect, ADDON_LAYOUT_LIMITS),
+                  })
+                }
+                idPrefix="addon-settings"
+                breakpointLabel={breakpoint}
+              />
               <ElementChromeSettingsFields
                 value={pickElementChrome(draft)}
                 onChange={updateChrome}

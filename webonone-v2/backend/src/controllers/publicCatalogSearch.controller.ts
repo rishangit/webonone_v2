@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth.js'
+import * as publicCatalogAppointmentBookingService from '../services/publicCatalogAppointmentBooking.service.js'
 import * as publicCatalogBookingService from '../services/publicCatalogBooking.service.js'
 import * as publicCatalogProductOfferService from '../services/publicCatalogProductOffer.service.js'
 import * as publicCatalogSearchService from '../services/publicCatalogSearch.service.js'
@@ -166,6 +167,23 @@ export async function bookPublicToken(req: AuthenticatedRequest, res: Response) 
       eventId: String(req.params.eventId),
       occurrenceDate,
       userId: req.user.id,
+    })
+    res.status(201).json(item)
+  } catch (err) {
+    handleServiceError(err, res)
+  }
+}
+
+export async function bookPublicDurationAppointment(req: AuthenticatedRequest, res: Response) {
+  if (!req.user) {
+    res.status(401).json({ message: 'Unauthorized', code: 'UNAUTHORIZED' })
+    return
+  }
+  try {
+    const item = await publicCatalogAppointmentBookingService.bookPublicDurationAppointment({
+      serviceId: String(req.params.serviceId),
+      userId: req.user.id,
+      body: req.body,
     })
     res.status(201).json(item)
   } catch (err) {

@@ -29,9 +29,9 @@ Detail card Edit ──┘         create: no id, step 1
 ```text
 FeaturePage
   onBack (icon before title); actions: extra CTAs only (no page-level Edit / Cancel / Save)
-  Outer: grid items-start gap-6 lg:grid-cols-3
-    Left:  flex flex-col gap-6 lg:col-span-2
-    Right: flex flex-col gap-6 lg:col-span-1
+  Outer: DetailsPageGrid
+    Left:  DetailsPageColumn variant="main"
+    Right: DetailsPageColumn variant="side"
       Editable sections → EditableSectionCard (hover Edit3 → openWizard(step))
       Meta / audit → plain Card (no edit)
 ```

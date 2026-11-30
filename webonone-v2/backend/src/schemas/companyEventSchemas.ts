@@ -118,6 +118,32 @@ export const createSessionTokenBodySchema = z.object({
 /** Self-serve public booking — user id comes from JWT. */
 export const bookPublicSessionTokenBodySchema = z.object({})
 
+/** Self-serve duration appointment from the public website (attendee from JWT). */
+export const bookPublicDurationAppointmentBodySchema = z
+  .object({
+    starts_on: dateYmd,
+    start_time: timeHhMm,
+    recurrence: eventRecurrenceSchema.default('none'),
+    recurrence_until: dateYmd,
+    staff_id: z.string().trim().min(1).max(21).optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (body.recurrence_until < body.starts_on) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'End date must be on or after the start date',
+        path: ['recurrence_until'],
+      })
+    }
+    if (body.recurrence === 'none' && body.recurrence_until !== body.starts_on) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Single appointments must end on the start date',
+        path: ['recurrence_until'],
+      })
+    }
+  })
+
 export const changeSessionScheduleBodySchema = z
   .object({
     delayHours: z.number().int().min(0).max(24),
@@ -143,10 +169,40 @@ export const changeSessionScheduleBodySchema = z
     }
   })
 
+export const addDurationEventSessionBodySchema = z
+  .object({
+    starts_on: dateYmd,
+    start_time: timeHhMm,
+    recurrence: eventRecurrenceSchema.default('none'),
+    recurrence_until: dateYmd.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.recurrence === 'none') {
+      return
+    }
+    if (!data.recurrence_until) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'End date is required',
+        path: ['recurrence_until'],
+      })
+      return
+    }
+    if (data.recurrence_until < data.starts_on) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'End date must be on or after the start date',
+        path: ['recurrence_until'],
+      })
+    }
+  })
+
 export type CreateCompanyEventBody = z.infer<typeof createCompanyEventBodySchema>
+export type AddDurationEventSessionBody = z.infer<typeof addDurationEventSessionBodySchema>
 export type UpdateCompanyEventBody = z.infer<typeof updateCompanyEventBodySchema>
 export type CreateSessionTokenBody = z.infer<typeof createSessionTokenBodySchema>
 export type BookPublicSessionTokenBody = z.infer<typeof bookPublicSessionTokenBodySchema>
+export type BookPublicDurationAppointmentBody = z.infer<typeof bookPublicDurationAppointmentBodySchema>
 export const reassignSessionStaffBodySchema = z.object({
   staff_id: z.string().trim().min(1).max(21),
 })

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react-native'
 import { cn } from '../lib/cn'
@@ -6,7 +6,9 @@ import {
   HOUR_HEIGHT_PX,
   WEEKDAY_LABELS,
   addDays,
+  currentTimeLineTopPx,
   eventLayoutInDay,
+  formatTimelineTimeRange,
   eventsForDay,
   formatPeriodLabel,
   formatPickerDate,
@@ -62,6 +64,26 @@ const VIEW_LABELS: Record<FullCalendarView, string> = {
   month: 'Month',
 }
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
+const CALENDAR_NOW_TICK_MS = 60_000
+
+function useCalendarNow(refreshMs = CALENDAR_NOW_TICK_MS): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), refreshMs)
+    return () => clearInterval(id)
+  }, [refreshMs])
+  return now
+}
+
+function CurrentTimeLine({ top }: { top: number }) {
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute left-0 right-0 z-[25] bg-red-500"
+      style={{ top, height: StyleSheet.hairlineWidth }}
+    />
+  )
+}
 const MONTH_EVENT_LIMIT = 3
 const GUTTER_WIDTH_CLASS = 'w-14'
 /** Week view: compact time gutter; day columns share remaining width (no horizontal scroll). */
@@ -210,36 +232,52 @@ function EventChip({
 }) {
   const interactive = true
   const toneClass = eventChipToneClass(event)
+  const showTimeRange = layout != null && layout.height >= 28
   const containerClass = cn(
-    layout ? 'absolute left-0.5 right-0.5 z-10 flex overflow-hidden rounded-md' : 'flex items-center rounded-md',
+    layout
+      ? 'absolute left-0.5 right-0.5 z-10 flex overflow-hidden rounded-md border border-border'
+      : 'flex items-center rounded-md',
+    layout ? 'border-l-[3px] border-l-primary' : '',
     toneClass,
   )
   const chipBody = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={event.title}
+      accessibilityLabel={
+        layout
+          ? `${event.title} (${formatTimelineTimeRange(event.start, event.end)})`
+          : event.title
+      }
       onPress={(e) => {
         e.stopPropagation?.()
         onEventPress()
       }}
       className={cn(
-        'min-w-0 flex-1 flex-row items-start gap-1 overflow-hidden px-1 py-0.5',
+        'min-h-0 min-w-0 flex-1 gap-1 overflow-hidden px-1 py-0.5',
+        layout ? 'h-full flex-col' : 'flex-row items-start',
         interactive && 'active:opacity-90',
       )}
     >
-      <CalendarEventThumb
-        event={event}
-        className={layout ? CALENDAR_EVENT_TIMELINE_THUMB_CLASS : undefined}
-      />
-      <View className="min-w-0 flex-1">
-        <Text className="text-xs font-medium text-foreground" numberOfLines={1}>
-          {event.title}
+      {showTimeRange ? (
+        <Text className="text-[10px] font-medium tabular-nums text-muted-foreground" numberOfLines={1}>
+          {formatTimelineTimeRange(event.start, event.end)}
         </Text>
-        {event.subtitle ? (
-          <Text className="text-[10px] text-destructive" numberOfLines={1}>
-            {event.subtitle}
+      ) : null}
+      <View className="min-w-0 flex-1 flex-row items-start gap-1">
+        <CalendarEventThumb
+          event={event}
+          className={layout ? CALENDAR_EVENT_TIMELINE_THUMB_CLASS : undefined}
+        />
+        <View className="min-w-0 flex-1">
+          <Text className="text-xs font-medium text-foreground" numberOfLines={layout ? 2 : 1}>
+            {event.title}
           </Text>
-        ) : null}
+          {event.subtitle ? (
+            <Text className="text-[10px] text-destructive" numberOfLines={1}>
+              {event.subtitle}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   )
@@ -286,6 +324,8 @@ function TimelineColumn({
   showGutter,
   fixedWidth,
   columnBorderStyle,
+  now,
+  showCurrentTimeLine = true,
 }: {
   day: Date
   events: FullCalendarEvent[]
@@ -294,10 +334,13 @@ function TimelineColumn({
   showGutter: boolean
   fixedWidth?: number
   columnBorderStyle?: ViewStyle
+  now: Date
+  showCurrentTimeLine?: boolean
 }) {
   const dayEvents = eventsForDay(events, day)
   const interactiveSlots = Boolean(onSlotClick)
   const gridHeight = HOURS.length * HOUR_HEIGHT_PX
+  const currentLineTop = showCurrentTimeLine ? currentTimeLineTopPx(day, now) : null
 
   const dayColumnStyle: ViewStyle = {
     height: gridHeight,
@@ -337,7 +380,12 @@ function TimelineColumn({
   )
 
   if (!showGutter) {
-    return daySlots
+    return (
+      <View className="relative min-w-0 flex-1">
+        {daySlots}
+        {currentLineTop != null ? <CurrentTimeLine top={currentLineTop} /> : null}
+      </View>
+    )
   }
 
   return (
@@ -350,6 +398,78 @@ function TimelineColumn({
         ))}
       </View>
       {daySlots}
+      {currentLineTop != null ? <CurrentTimeLine top={currentLineTop} /> : null}
+    </View>
+  )
+}
+
+function TimelineDayHeaderRow({ children }: { children: ReactNode }) {
+  return (
+    <View className="z-10 flex-row border-b border-border bg-surface">
+      <View
+        className="shrink-0 border-r border-border"
+        style={{ width: WEEK_GUTTER_WIDTH }}
+      />
+      {children}
+    </View>
+  )
+}
+
+function TimelineDayHeaderCell({
+  day,
+  selected,
+  onDayHeaderPress,
+  columnBorderStyle,
+}: {
+  day: Date
+  selected: boolean
+  onDayHeaderPress?: (date: Date) => void
+  columnBorderStyle?: ViewStyle
+}) {
+  const today = isToday(day)
+  const label = formatPickerDate(day)
+  const className = cn(
+    'items-center px-0.5 py-1.5',
+    onDayHeaderPress && 'active:opacity-80',
+    today && !selected && 'bg-accent',
+    selected && 'bg-primary/15',
+  )
+  const content = (
+    <>
+      <Muted className="text-[10px]">{WEEKDAY_LABELS[day.getDay()]}</Muted>
+      <Text
+        className={cn(
+          'text-xs font-medium',
+          selected || today ? 'text-primary' : 'text-foreground',
+        )}
+      >
+        {day.getDate()}
+      </Text>
+    </>
+  )
+
+  if (onDayHeaderPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected }}
+        onPress={() => onDayHeaderPress(startOfLocalDay(day))}
+        style={[{ flex: 1, minWidth: 0 }, columnBorderStyle]}
+        className={className}
+      >
+        {content}
+      </Pressable>
+    )
+  }
+
+  return (
+    <View
+      accessibilityLabel={label}
+      style={[{ flex: 1, minWidth: 0 }, columnBorderStyle]}
+      className={className}
+    >
+      {content}
     </View>
   )
 }
@@ -366,16 +486,18 @@ function DayView({
   onEventPress: (event: FullCalendarEvent) => void
 }) {
   const day = startOfLocalDay(anchorDate)
+  const now = useCalendarNow()
+  const colors = useThemeColors()
+  const columnBorderStyle = useMemo(() => weekColumnBorderStyle(colors.border), [colors.border])
   return (
     <View className="min-h-0 flex-1">
-      <View
-        className={cn(
-          'border-b border-border px-3 py-2',
-          isToday(day) ? 'bg-accent' : 'bg-surface',
-        )}
-      >
-        <Body className="text-sm font-medium">{formatPickerDate(day)}</Body>
-      </View>
+      <TimelineDayHeaderRow>
+        <TimelineDayHeaderCell
+          day={day}
+          selected
+          columnBorderStyle={columnBorderStyle}
+        />
+      </TimelineDayHeaderRow>
       <ScrollView className="min-h-0 flex-1" nestedScrollEnabled>
         <TimelineColumn
           day={day}
@@ -383,6 +505,7 @@ function DayView({
           onSlotClick={onSlotClick}
           onEventPress={onEventPress}
           showGutter
+          now={now}
         />
       </ScrollView>
     </View>
@@ -410,46 +533,25 @@ function WeekView({
     return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   }, [anchorDate])
   const gridHeight = HOURS.length * HOUR_HEIGHT_PX
+  const now = useCalendarNow()
+  const todayInWeek = days.find((day) => isToday(day))
+  const gutterNowTop = todayInWeek ? currentTimeLineTopPx(todayInWeek, now) : null
 
   return (
     <View className="min-h-0 flex-1">
-      <View className="z-10 flex-row border-b border-border bg-surface">
-        <View
-          className="shrink-0 border-r border-border"
-          style={{ width: WEEK_GUTTER_WIDTH }}
-        />
-        {days.map((day) => {
-          const selected = isSameDay(day, anchorDate)
-          const today = isToday(day)
-          return (
-            <Pressable
-              key={toDayKey(day)}
-              accessibilityRole="button"
-              accessibilityLabel={formatPickerDate(day)}
-              accessibilityState={{ selected }}
-              onPress={() => onDayHeaderPress(startOfLocalDay(day))}
-              style={[{ flex: 1, minWidth: 0 }, columnBorderStyle]}
-              className={cn(
-                'items-center px-0.5 py-1.5 active:opacity-80',
-                today && !selected && 'bg-accent',
-                selected && 'bg-primary/15',
-              )}
-            >
-              <Muted className="text-[10px]">{WEEKDAY_LABELS[day.getDay()]}</Muted>
-              <Text
-                className={cn(
-                  'text-xs font-medium',
-                  selected || today ? 'text-primary' : 'text-foreground',
-                )}
-              >
-                {day.getDate()}
-              </Text>
-            </Pressable>
-          )
-        })}
-      </View>
+      <TimelineDayHeaderRow>
+        {days.map((day) => (
+          <TimelineDayHeaderCell
+            key={toDayKey(day)}
+            day={day}
+            selected={isSameDay(day, anchorDate)}
+            onDayHeaderPress={onDayHeaderPress}
+            columnBorderStyle={columnBorderStyle}
+          />
+        ))}
+      </TimelineDayHeaderRow>
       <ScrollView className="min-h-0 flex-1" nestedScrollEnabled showsVerticalScrollIndicator>
-        <View className="flex-row" style={{ height: gridHeight }}>
+        <View className="relative flex-row" style={{ height: gridHeight }}>
           <View
             className="shrink-0 border-r border-border bg-surface"
             style={{ width: WEEK_GUTTER_WIDTH, height: gridHeight }}
@@ -469,8 +571,11 @@ function WeekView({
               onEventPress={onEventPress}
               showGutter={false}
               columnBorderStyle={columnBorderStyle}
+              now={now}
+              showCurrentTimeLine={false}
             />
           ))}
+          {gutterNowTop != null ? <CurrentTimeLine top={gutterNowTop} /> : null}
         </View>
       </ScrollView>
     </View>

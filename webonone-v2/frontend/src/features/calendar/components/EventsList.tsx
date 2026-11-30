@@ -19,10 +19,16 @@ import {
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks'
 import { WebononeCopyToAiMenuItem } from '@/features/ai/components/WebononeCopyToAiMenuItem'
 import { isAllowedParentOrigin } from '@/features/auth/utils/identityConfig'
+import { EventListSessionStatusTag } from '@/features/calendar/components/EventListSessionStatusTag'
 import { formatEventWhen } from '@/features/calendar/schemas/eventSchemas'
 import { eventsActions } from '@/features/calendar/store'
 import { eventsApi } from '@/features/calendar/services/eventsApi'
-import type { CompanyEvent } from '@/features/calendar/types/event.types'
+import type { CompanyEvent, CompanyEventOccurrence } from '@/features/calendar/types/event.types'
+import {
+  eventListSessionStatus,
+  isEventOccurrenceRow,
+} from '@/features/calendar/utils/eventListItemStatus'
+import { formatCalendarYmd } from '@/shared/utils/formatLocaleDate'
 import {
   overlayIdentityFromSessionUser,
   type SessionIdentityProfile,
@@ -51,10 +57,27 @@ function assignedDurationUser(
   return { displayName, avatarUrl: overlaid.attendeeImageUrl }
 }
 
+type EventListRow = CompanyEvent | CompanyEventOccurrence
+
+function formatListItemWhen(item: EventListRow, language: string): string {
+  if (isEventOccurrenceRow(item)) {
+    const date = formatCalendarYmd(item.occurrenceDate, language)
+    return `${date} · ${item.startTime}–${item.endTime}`
+  }
+  const focus = item.listSessionStatus?.occurrenceDate
+  if (focus) {
+    const date = formatCalendarYmd(focus, language)
+    return `${date} · ${item.startTime}–${item.endTime}`
+  }
+  return formatEventWhen(item)
+}
+
 type EventsListProps = {
-  items: CompanyEvent[]
+  items: EventListRow[]
   canManage?: boolean
   emptyMessage?: string
+  /** When true, rows represent sessions in the selected date range. */
+  sessionFilterActive?: boolean
   onRemoved: () => void
 }
 
@@ -62,9 +85,10 @@ export function EventsList({
   items,
   canManage = true,
   emptyMessage,
+  sessionFilterActive = false,
   onRemoved,
 }: EventsListProps) {
-  const { t } = useTranslation('calendar')
+  const { t, i18n } = useTranslation('calendar')
   const { t: tc } = useTranslation('common')
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
@@ -76,11 +100,15 @@ export function EventsList({
   const empty =
     emptyMessage ?? (canManage ? t('events.emptyAdmin') : t('events.emptyMember'))
 
-  const openDetails = useCallback(
-    (id: string) => {
-      navigate(`/calendar/events/${id}`)
+  const openRow = useCallback(
+    (item: EventListRow) => {
+      if (sessionFilterActive && isEventOccurrenceRow(item)) {
+        navigate(`/calendar/events/${item.id}/sessions/${item.occurrenceDate}`)
+        return
+      }
+      navigate(`/calendar/events/${item.id}`)
     },
-    [navigate],
+    [navigate, sessionFilterActive],
   )
 
   const columns = useMemo(
@@ -89,13 +117,13 @@ export function EventsList({
         id: 'service',
         header: t('events.columnService'),
         sortable: true,
-        compare: (a: CompanyEvent, b: CompanyEvent) =>
+        compare: (a: EventListRow, b: EventListRow) =>
           a.serviceName.localeCompare(b.serviceName, undefined, { sensitivity: 'base' }),
-        cell: (item: CompanyEvent) => (
+        cell: (item: EventListRow) => (
           <button
             type="button"
             className="rounded-md text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => openDetails(item.id)}
+            onClick={() => openRow(item)}
           >
             {item.serviceName}
           </button>
@@ -105,9 +133,16 @@ export function EventsList({
         id: 'when',
         header: t('events.columnWhen'),
         sortable: true,
-        compare: (a: CompanyEvent, b: CompanyEvent) =>
-          `${a.startsOn}${a.startTime}`.localeCompare(`${b.startsOn}${b.startTime}`),
-        cell: (item: CompanyEvent) => formatEventWhen(item),
+        compare: (a: EventListRow, b: EventListRow) => {
+          const left = isEventOccurrenceRow(a)
+            ? `${a.occurrenceDate}${a.startTime}`
+            : `${a.startsOn}${a.startTime}`
+          const right = isEventOccurrenceRow(b)
+            ? `${b.occurrenceDate}${b.startTime}`
+            : `${b.startsOn}${b.startTime}`
+          return left.localeCompare(right)
+        },
+        cell: (item: EventListRow) => formatListItemWhen(item, i18n.language),
       },
       {
         id: 'user',
@@ -135,8 +170,27 @@ export function EventsList({
           )
         },
       },
+      {
+        id: 'status',
+        header: t('events.columnStatus'),
+        sortable: true,
+        compare: (a: EventListRow, b: EventListRow) => {
+          const left = eventListSessionStatus(a)
+          const right = eventListSessionStatus(b)
+          const leftKey = left
+            ? `${left.sessionIssue ?? ''}:${left.runStatus}`
+            : ''
+          const rightKey = right
+            ? `${right.sessionIssue ?? ''}:${right.runStatus}`
+            : ''
+          return leftKey.localeCompare(rightKey)
+        },
+        cell: (item: EventListRow) => (
+          <EventListSessionStatusTag status={eventListSessionStatus(item)} t={t} />
+        ),
+      },
     ],
-    [openDetails, sessionUser, t],
+    [i18n.language, openRow, sessionUser, t],
   )
 
   async function handleRemove(item: CompanyEvent) {
@@ -154,12 +208,18 @@ export function EventsList({
     }
   }
 
-  function renderRowMenu(item: CompanyEvent) {
+  function renderRowMenu(item: EventListRow) {
+    const openEvent = () => navigate(`/calendar/events/${item.id}`)
     return (
       <ItemListMenu ariaLabel={t('actionsFor', { name: item.serviceName })}>
-        <DropdownMenuItem onSelect={() => openDetails(item.id)}>
-          {t('events.viewDetails')}
+        <DropdownMenuItem onSelect={() => openRow(item)}>
+          {sessionFilterActive && isEventOccurrenceRow(item)
+            ? t('events.viewSession')
+            : t('events.viewDetails')}
         </DropdownMenuItem>
+        {sessionFilterActive && isEventOccurrenceRow(item) ? (
+          <DropdownMenuItem onSelect={openEvent}>{t('events.viewDetails')}</DropdownMenuItem>
+        ) : null}
         <WebononeCopyToAiMenuItem kind="event" id={item.id} label={item.serviceName} />
         {canManage ? (
           <>
@@ -177,11 +237,15 @@ export function EventsList({
     )
   }
 
-  function eventDetails(item: CompanyEvent) {
+  function eventDetails(item: EventListRow) {
     const user = assignedDurationUser(item, sessionUser)
+    const listStatus = eventListSessionStatus(item)
     return (
       <div className="min-w-0 space-y-1">
-        <p className="truncate font-medium text-foreground">{item.serviceName}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="truncate font-medium text-foreground">{item.serviceName}</p>
+          <EventListSessionStatusTag status={listStatus} t={t} className="shrink-0" />
+        </div>
         <p className="truncate text-xs text-muted-foreground">
           {t('staffLabel', { name: item.staffDisplayName })}
         </p>
@@ -196,12 +260,14 @@ export function EventsList({
             <p className="truncate text-xs text-foreground">{user.displayName}</p>
           </div>
         ) : null}
-        <p className="truncate text-xs text-muted-foreground">{formatEventWhen(item)}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {formatListItemWhen(item, i18n.language)}
+        </p>
       </div>
     )
   }
 
-  function rowBody(item: CompanyEvent) {
+  function rowBody(item: EventListRow) {
     return (
       <div className="flex items-start gap-3">
         <ImagePreview
@@ -219,7 +285,9 @@ export function EventsList({
     <>
       <CollectionListView
         items={items}
-        getRowKey={(item) => item.id}
+        getRowKey={(item) =>
+          isEventOccurrenceRow(item) ? `${item.id}:${item.occurrenceDate}` : item.id
+        }
         columns={columns}
         empty={<ItemListEmpty>{empty}</ItemListEmpty>}
         renderGridActions={renderRowMenu}
@@ -229,11 +297,12 @@ export function EventsList({
               <button
                 type="button"
                 className="w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => openDetails(item.id)}
+                onClick={() => openRow(item)}
               >
                 {rowBody(item)}
               </button>
             </ItemListContent>
+            <EventListSessionStatusTag status={eventListSessionStatus(item)} t={t} />
             {renderRowMenu(item)}
           </ItemListItem>
         )}
@@ -248,7 +317,7 @@ export function EventsList({
               />
             }
             menu={renderRowMenu(item)}
-            onBodyClick={() => openDetails(item.id)}
+            onBodyClick={() => openRow(item)}
           >
             {eventDetails(item)}
           </ItemListCollectionCard>

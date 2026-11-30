@@ -43,8 +43,8 @@ export function ProfileView({
   const { t: tu } = useTranslation('users')
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">
         <EditableSectionCard
           title={t('sections.account.title')}
           description={t('sections.account.description')}
@@ -121,7 +121,7 @@ export function ProfileView({
         </EditableSectionCard>
       </div>
 
-      <div className="flex flex-col gap-6 lg:col-span-1">
+      <div className="flex flex-col gap-3 lg:col-span-1">
         <EditableSectionCard
           title={t('sections.contact.title')}
           description={t('sections.contact.description')}

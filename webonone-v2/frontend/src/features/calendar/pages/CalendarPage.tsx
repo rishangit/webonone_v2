@@ -18,6 +18,7 @@ import {
   isPersonalCalendarSession,
 } from '@/features/session/utils/canAccessCompanySession'
 import { scheduleChangeKindLabel } from '@/features/calendar/components/SessionScheduleChangeMeta'
+import { occurrenceCalendarRange } from '@/features/calendar/utils/occurrenceCalendarRange'
 
 function toYmd(date: Date): string {
   const y = date.getFullYear()
@@ -67,7 +68,9 @@ export function CalendarPage() {
   const activeRole = useAppSelector((s) => s.sessionRole.activeRole)
   const activeCompanyId = useAppSelector((s) => s.sessionRole.activeCompanyId)
   const selectionComplete = useAppSelector((s) => s.sessionRole.selectionComplete)
-  const [view, setView] = useState<FullCalendarView>('month')
+  const eventsListVersion = useAppSelector((s) => s.events.lastFetchedAt)
+  const eventDetailVersion = useAppSelector((s) => s.events.detailLastFetchedAt)
+  const [view, setView] = useState<FullCalendarView>('week')
   const [anchorDate, setAnchorDate] = useState(() => new Date())
   const [occurrences, setOccurrences] = useState<CompanyEventOccurrence[]>([])
 
@@ -93,11 +96,12 @@ export function CalendarPage() {
                   issueDetail: t('schedule.issue.cancelledDetail'),
                 }
               : {}
+        const { start, end } = occurrenceCalendarRange(item)
         return {
           id: `${item.id}:${item.occurrenceDate}`,
           title: kindLabel ? `${item.title} · ${kindLabel}` : item.title,
-          start: new Date(item.start),
-          end: new Date(item.end),
+          start,
+          end,
           imageUrl: item.serviceImageUrl,
           ...issue,
         }
@@ -123,7 +127,7 @@ export function CalendarPage() {
     return () => {
       cancelled = true
     }
-  }, [range.from, range.to, canLoad])
+  }, [range.from, range.to, canLoad, eventsListVersion, eventDetailVersion])
 
   if (selectionComplete && !canBrowseCalendar(activeRole)) {
     return <Navigate to="/" replace />

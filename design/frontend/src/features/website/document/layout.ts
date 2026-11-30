@@ -55,6 +55,41 @@ export function snapRowSpan(heightPx: number, minRows: number): number {
   return Math.max(minRows, Math.round(heightPx / ROW_HEIGHT)) * ROW_HEIGHT
 }
 
+/** 1-based row index from the top edge of the parent grid (matches 1-based column indexing). */
+export function layoutRowFromTop(topPx: number): number {
+  return Math.max(1, Math.round(topPx / ROW_HEIGHT) + 1)
+}
+
+export function layoutRowSpanFromHeight(heightPx: number, minRowSpan = 1): number {
+  return Math.max(minRowSpan, Math.round(heightPx / ROW_HEIGHT))
+}
+
+export function layoutTopFromRow(row: number): number {
+  const safe = Math.max(1, Math.round(row))
+  return (safe - 1) * ROW_HEIGHT
+}
+
+export function layoutHeightFromRowSpan(rowSpan: number, minRowSpan: number, minHeightPx: number): number {
+  const rows = Math.max(minRowSpan, Math.round(rowSpan))
+  return Math.max(minHeightPx, rows * ROW_HEIGHT)
+}
+
+/** Build a clamped layout rect from 1-based grid coordinates relative to the parent. */
+export function rectFromGridCells(
+  cells: { col: number; row: number; colSpan: number; rowSpan: number },
+  limits: LayoutLimits = ADDON_LAYOUT_LIMITS,
+): LayoutRect {
+  return clampRect(
+    {
+      col: cells.col,
+      colSpan: cells.colSpan,
+      top: layoutTopFromRow(cells.row),
+      height: layoutHeightFromRowSpan(cells.rowSpan, limits.minRowSpan, limits.minHeight),
+    },
+    limits,
+  )
+}
+
 export function resolveContainerHeight(
   container: WebsiteDocumentV1['container'],
   breakpoint: WebsiteBreakpoint,

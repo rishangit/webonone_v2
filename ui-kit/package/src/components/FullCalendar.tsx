@@ -12,9 +12,11 @@ import {
   HOUR_HEIGHT_PX,
   WEEKDAY_LABELS,
   addDays,
+  currentTimeLineTopPx,
   eventStyleInDay,
   eventsForDay,
   formatPeriodLabel,
+  formatTimelineTimeRange,
   hourSlotRange,
   isSameDay,
   isToday,
@@ -79,6 +81,7 @@ const VIEW_LABELS: Record<FullCalendarView, string> = {
 }
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
+const CALENDAR_NOW_TICK_MS = 60_000
 const MONTH_EVENT_LIMIT = 3
 const CALENDAR_EVENT_THUMB_CLASS = 'h-4 w-4 shrink-0 rounded-sm'
 const CALENDAR_EVENT_TIMELINE_THUMB_CLASS = 'h-5 w-5 shrink-0 rounded-sm'
@@ -458,6 +461,25 @@ function EventPopoverWrap({
   )
 }
 
+function useCalendarNow(refreshMs = CALENDAR_NOW_TICK_MS): Date {
+  const [now, setNow] = React.useState(() => new Date())
+  React.useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), refreshMs)
+    return () => window.clearInterval(id)
+  }, [refreshMs])
+  return now
+}
+
+function CurrentTimeLine({ top }: { top: number }) {
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 z-[25] h-px bg-red-500"
+      style={{ top }}
+      aria-hidden
+    />
+  )
+}
+
 function EventIssueInfo({ detail }: { detail: string }) {
   return (
     <Popover>
@@ -503,10 +525,18 @@ function EventChip({
   usePopoverPresentation: boolean
 }) {
   const interactive = Boolean(onEventClick) || Boolean(renderEventPopover)
+  const timelineLayout = style?.top != null && style.height != null
+  const layoutHeight =
+    typeof style?.height === 'number' ? style.height : Number(style?.height) || 0
+  const showTimeRange = timelineLayout && layoutHeight >= 28
+
   return (
     <div
       className={cn(
-        'absolute left-0.5 right-0.5 z-10 flex overflow-hidden rounded-md text-xs text-foreground',
+        'absolute z-10 flex min-h-0 overflow-hidden text-xs text-foreground',
+        timelineLayout
+          ? 'left-1 right-1 rounded-md border border-border/70 shadow-sm border-l-[3px] border-l-primary'
+          : 'left-0.5 right-0.5 rounded-md',
         eventChipToneClass(event),
         className,
       )}
@@ -515,46 +545,60 @@ function EventChip({
         ...(event.color ? { backgroundColor: event.color } : undefined),
       }}
     >
-      <EventPopoverWrap
-        event={event}
-        renderEventPopover={renderEventPopover}
-        openEventId={openEventId}
-        onOpenEventIdChange={onOpenEventIdChange}
-        usePopoverPresentation={usePopoverPresentation}
-      >
-        <button
-          type="button"
-          tabIndex={interactive ? 0 : -1}
-          disabled={!interactive}
-          onClick={(e) => {
-            e.stopPropagation()
-            onEventClick?.(event)
-          }}
-          onKeyDown={(e) => {
-            if (!interactive) return
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
+      <div className="flex h-full min-h-0 w-full min-w-0">
+        <EventPopoverWrap
+          event={event}
+          renderEventPopover={renderEventPopover}
+          openEventId={openEventId}
+          onOpenEventIdChange={onOpenEventIdChange}
+          usePopoverPresentation={usePopoverPresentation}
+        >
+          <button
+            type="button"
+            tabIndex={interactive ? 0 : -1}
+            disabled={!interactive}
+            onClick={(e) => {
               e.stopPropagation()
               onEventClick?.(event)
+            }}
+            onKeyDown={(e) => {
+              if (!interactive) return
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                e.stopPropagation()
+                onEventClick?.(event)
+              }
+            }}
+            className={cn(
+              'flex h-full min-h-0 w-full min-w-0 flex-1 gap-1 overflow-hidden px-1 py-0.5 text-left',
+              timelineLayout ? 'flex-col items-stretch justify-start' : 'items-start',
+              interactive && 'cursor-pointer hover:opacity-90',
+              !interactive && 'cursor-default',
+            )}
+            title={
+              timelineLayout
+                ? `${event.title} (${formatTimelineTimeRange(event.start, event.end)})`
+                : event.title
             }
-          }}
-          className={cn(
-            'flex min-w-0 flex-1 items-start gap-1 overflow-hidden px-1 py-0.5 text-left',
-            interactive && 'cursor-pointer hover:opacity-90',
-            !interactive && 'cursor-default',
-          )}
-          title={event.title}
-        >
-          <CalendarEventThumb event={event} className={CALENDAR_EVENT_TIMELINE_THUMB_CLASS} />
-          <span className="min-w-0 flex-1 overflow-hidden">
-            <span className="block truncate font-medium">{event.title}</span>
-            {event.subtitle ? (
-              <span className="block truncate text-[10px] text-destructive">{event.subtitle}</span>
+          >
+            {showTimeRange ? (
+              <span className="shrink-0 text-[10px] font-medium tabular-nums text-muted-foreground">
+                {formatTimelineTimeRange(event.start, event.end)}
+              </span>
             ) : null}
-          </span>
-        </button>
-      </EventPopoverWrap>
-      {event.issueDetail ? <EventIssueInfo detail={event.issueDetail} /> : null}
+            <span className="flex min-h-0 min-w-0 flex-1 gap-1 overflow-hidden">
+              <CalendarEventThumb event={event} className={CALENDAR_EVENT_TIMELINE_THUMB_CLASS} />
+              <span className="min-w-0 flex-1 overflow-hidden">
+                <span className="block truncate font-medium leading-tight">{event.title}</span>
+                {event.subtitle ? (
+                  <span className="block truncate text-[10px] text-destructive">{event.subtitle}</span>
+                ) : null}
+              </span>
+            </span>
+          </button>
+        </EventPopoverWrap>
+        {event.issueDetail ? <EventIssueInfo detail={event.issueDetail} /> : null}
+      </div>
     </div>
   )
 }
@@ -569,6 +613,9 @@ function TimelineColumn({
   onOpenEventIdChange,
   usePopoverPresentation,
   showGutter,
+  showDaySeparator,
+  now,
+  showCurrentTimeLine = true,
 }: {
   day: Date
   events: FullCalendarEvent[]
@@ -579,12 +626,23 @@ function TimelineColumn({
   onOpenEventIdChange: (eventId: string | null) => void
   usePopoverPresentation: boolean
   showGutter: boolean
+  /** Week view: vertical rule between day columns (must be on outer flex child, not inner slot grid). */
+  showDaySeparator?: boolean
+  now: Date
+  /** Week view draws one row-level line across all days instead. */
+  showCurrentTimeLine?: boolean
 }) {
   const dayEvents = eventsForDay(events, day)
   const interactiveSlots = Boolean(onSlotClick)
+  const currentLineTop = showCurrentTimeLine ? currentTimeLineTopPx(day, now) : null
 
   return (
-    <div className="relative flex min-w-0 flex-1">
+    <div
+      className={cn(
+        'relative flex min-w-0 flex-1',
+        showDaySeparator && 'border-r border-border',
+      )}
+    >
       {showGutter ? (
         <div
           className="sticky left-0 z-20 w-14 shrink-0 border-r border-border bg-[hsl(var(--background-base))] text-right text-xs text-muted-foreground"
@@ -604,7 +662,7 @@ function TimelineColumn({
         </div>
       ) : null}
       <div
-        className="relative min-w-0 flex-1 border-r border-border last:border-r-0"
+        className="relative min-w-0 flex-1"
         style={{ height: HOURS.length * HOUR_HEIGHT_PX }}
       >
         {HOURS.map((hour) => {
@@ -648,6 +706,63 @@ function TimelineColumn({
           />
         ))}
       </div>
+      {currentLineTop != null ? <CurrentTimeLine top={currentLineTop} /> : null}
+    </div>
+  )
+}
+
+function TimelineDayHeaderRow({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="sticky top-0 z-30 flex border-b border-border bg-[hsl(var(--background-base))]">
+      <div className="w-14 shrink-0 border-r border-border" />
+      {children}
+    </div>
+  )
+}
+
+function TimelineDayHeaderCell({
+  day,
+  selected,
+  onDayHeaderPress,
+}: {
+  day: Date
+  selected: boolean
+  onDayHeaderPress?: (date: Date) => void
+}) {
+  const today = isToday(day)
+  const label = formatPickerDate(day)
+  const content = (
+    <>
+      <div className="text-xs text-muted-foreground">{WEEKDAY_LABELS[day.getDay()]}</div>
+      <div className={cn('font-medium', (selected || today) && 'text-primary')}>
+        {day.getDate()}
+      </div>
+    </>
+  )
+  const className = cn(
+    'min-w-0 flex-1 border-r border-border px-1 py-2 text-center text-sm last:border-r-0',
+    onDayHeaderPress && interactiveHoverClassName,
+    today && !selected && 'bg-accent',
+    selected && 'bg-primary/15',
+  )
+
+  if (onDayHeaderPress) {
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={selected}
+        onClick={() => onDayHeaderPress(startOfLocalDay(day))}
+        className={className}
+      >
+        {content}
+      </button>
+    )
+  }
+
+  return (
+    <div className={className} aria-label={label} aria-current="date">
+      {content}
     </div>
   )
 }
@@ -672,16 +787,12 @@ function DayView({
   usePopoverPresentation: boolean
 }) {
   const day = startOfLocalDay(anchorDate)
+  const now = useCalendarNow()
   return (
     <div className="overflow-auto">
-      <div
-        className={cn(
-          'sticky top-0 z-30 border-b border-border bg-[hsl(var(--background-base))] px-3 py-2 text-sm font-medium',
-          isToday(day) && 'bg-accent',
-        )}
-      >
-        {formatPickerDate(day)}
-      </div>
+      <TimelineDayHeaderRow>
+        <TimelineDayHeaderCell day={day} selected />
+      </TimelineDayHeaderRow>
       <TimelineColumn
         day={day}
         events={events}
@@ -692,6 +803,7 @@ function DayView({
         onOpenEventIdChange={onOpenEventIdChange}
         usePopoverPresentation={usePopoverPresentation}
         showGutter
+        now={now}
       />
     </div>
   )
@@ -720,39 +832,26 @@ function WeekView({
 }) {
   const weekStart = startOfWeek(anchorDate)
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  const now = useCalendarNow()
+  const todayInWeek = days.find((day) => isToday(day))
+  const gutterNowTop = todayInWeek ? currentTimeLineTopPx(todayInWeek, now) : null
 
   return (
     <div className="overflow-auto">
-      <div className="sticky top-0 z-30 flex border-b border-border bg-[hsl(var(--background-base))]">
-        <div className="w-14 shrink-0 border-r border-border" />
-        {days.map((day) => {
-          const selected = isSameDay(day, anchorDate)
-          const today = isToday(day)
-          return (
-            <button
-              key={day.toISOString()}
-              type="button"
-              aria-label={formatPickerDate(day)}
-              aria-pressed={selected}
-              onClick={() => onDayHeaderPress(startOfLocalDay(day))}
-              className={cn(
-                'min-w-0 flex-1 border-r border-border px-1 py-2 text-center text-sm last:border-r-0',
-                interactiveHoverClassName,
-                today && !selected && 'bg-accent',
-                selected && 'bg-primary/15',
-              )}
-            >
-              <div className="text-xs text-muted-foreground">
-                {WEEKDAY_LABELS[day.getDay()]}
-              </div>
-              <div className={cn('font-medium', (selected || today) && 'text-primary')}>
-                {day.getDate()}
-              </div>
-            </button>
-          )
-        })}
-      </div>
-      <div className="flex">
+      <TimelineDayHeaderRow>
+        {days.map((day) => (
+          <TimelineDayHeaderCell
+            key={day.toISOString()}
+            day={day}
+            selected={isSameDay(day, anchorDate)}
+            onDayHeaderPress={onDayHeaderPress}
+          />
+        ))}
+      </TimelineDayHeaderRow>
+      <div
+        className="relative flex"
+        style={{ height: HOURS.length * HOUR_HEIGHT_PX }}
+      >
         <div
           className="sticky left-0 z-20 w-14 shrink-0 border-r border-border bg-[hsl(var(--background-base))] text-right text-xs text-muted-foreground"
           style={{ height: HOURS.length * HOUR_HEIGHT_PX }}
@@ -765,7 +864,7 @@ function WeekView({
             </div>
           ))}
         </div>
-        {days.map((day) => (
+        {days.map((day, dayIndex) => (
           <TimelineColumn
             key={day.toISOString()}
             day={day}
@@ -777,8 +876,14 @@ function WeekView({
             onOpenEventIdChange={onOpenEventIdChange}
             usePopoverPresentation={usePopoverPresentation}
             showGutter={false}
+            showDaySeparator={dayIndex < days.length - 1}
+            now={now}
+            showCurrentTimeLine={false}
           />
         ))}
+        {gutterNowTop != null ? (
+          <CurrentTimeLine top={gutterNowTop} />
+        ) : null}
       </div>
     </div>
   )

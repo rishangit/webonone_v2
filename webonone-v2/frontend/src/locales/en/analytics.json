@@ -13,8 +13,16 @@
     "7d": "Last 7 days",
     "30d": "Last 30 days",
     "90d": "Last 90 days",
-    "year": "Last 12 months"
+    "year": "Last 12 months",
+    "custom": "Custom range"
   },
+  "filterTitle": "Filters",
+  "filterAria": "Filter analytics",
+  "filterDateRange": "Date range",
+  "filterFrom": "From",
+  "filterTo": "To",
+  "filterCustomRangeRequired": "Choose both start and end dates.",
+  "filterCustomRangeOrder": "End date must be on or after the start date.",
   "kpis": {
     "revenue": "Sales revenue",
     "profit": "Profit",

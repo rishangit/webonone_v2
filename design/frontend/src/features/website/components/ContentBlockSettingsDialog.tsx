@@ -23,7 +23,23 @@ import { pickElementChrome } from '../document/chrome'
 import { websiteDatasetsActions } from '../store'
 import { childGroupNames } from '../document/dataBinding'
 import { blockSettingsSchema } from '../schemas/websiteDesignerSchemas'
-import type { BlockDataBinding, ElementChrome, WebsiteBlock, WebsiteDataset, WebsiteElementCustomization, WebsitePage, WebsiteTheme } from '../types'
+import {
+  CONTENT_BLOCK_LAYOUT_LIMITS,
+  resolveLayoutRect,
+  writeLayoutRect,
+} from '../document/layout'
+import type {
+  BlockDataBinding,
+  ElementChrome,
+  LayoutByBreakpoint,
+  LayoutRect,
+  WebsiteBlock,
+  WebsiteBreakpoint,
+  WebsiteDataset,
+  WebsiteElementCustomization,
+  WebsitePage,
+  WebsiteTheme,
+} from '../types'
 import {
   defaultElementHtml,
   emptyWebsiteElementCustomization,
@@ -34,6 +50,7 @@ import { WebsiteElementCodeSection } from './WebsiteElementEditorTabs'
 import { BindingValueTypeBadge } from './BindingValueTypeBadge'
 import { BoundDatasetSelect } from './BoundDatasetSelect'
 import { ElementChromeSettingsFields } from './ElementChromeSettingsFields'
+import { ElementLayoutGridFields } from './ElementLayoutGridFields'
 import { PageLinkFields } from './PageLinkFields'
 import { ParentPropertySelect } from './ParentPropertySelect'
 
@@ -48,6 +65,7 @@ export type BlockSettingsPatch = ElementChrome & {
   linkPageId: string | null
   dataBinding: BlockDataBinding | undefined
   customization: WebsiteElementCustomization | undefined
+  layout?: LayoutByBreakpoint
 }
 
 /** Dataset already supplied by a parent owner (e.g. content slider). */
@@ -68,6 +86,7 @@ interface ContentBlockSettingsDialogProps {
   theme?: WebsiteTheme | null
   inheritedPaletteId?: string | null
   pages?: Pick<WebsitePage, 'id' | 'name'>[]
+  breakpoint: WebsiteBreakpoint
   onOpenChange: (open: boolean) => void
   onSave: (blockId: string, patch: BlockSettingsPatch) => void
 }
@@ -79,6 +98,7 @@ export function ContentBlockSettingsDialog({
   theme = null,
   inheritedPaletteId = null,
   pages = [],
+  breakpoint,
   onOpenChange,
   onSave,
 }: ContentBlockSettingsDialogProps) {
@@ -96,6 +116,7 @@ export function ContentBlockSettingsDialog({
   const [itemGap, setItemGap] = useState(String(block?.dataBinding?.itemGap ?? 0))
   const [itemsPath, setItemsPath] = useState(block?.dataBinding?.itemsPath ?? '')
   const [customization, setCustomization] = useState<WebsiteElementCustomization>(emptyWebsiteElementCustomization())
+  const [layoutRect, setLayoutRect] = useState<LayoutRect | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({})
 
   const childGroups = useMemo(() => (block ? childGroupNames(block) : []), [block])
@@ -132,9 +153,10 @@ export function ContentBlockSettingsDialog({
     setItemGap(String(block?.dataBinding?.itemGap ?? 0))
     setItemsPath(block?.dataBinding?.itemsPath ?? '')
     setCustomization(block ? normalizeWebsiteElementCustomization(block.customization) : emptyWebsiteElementCustomization())
+    setLayoutRect(block ? resolveLayoutRect(block.layout, breakpoint) : null)
     setFieldErrors({})
     dispatch(websiteDatasetsActions.loadListRequested({ page: 1, pageSize: 100, force: false }))
-  }, [block, dispatch, open])
+  }, [block, breakpoint, dispatch, open])
 
   function clearDataBinding() {
     setDatasetId('')
@@ -181,6 +203,10 @@ export function ContentBlockSettingsDialog({
     if (!block) return
     setFieldErrors({})
     const nextBinding = parsed.data.dataBinding
+    const nextLayout =
+      layoutRect != null
+        ? writeLayoutRect(block.layout, breakpoint, layoutRect, CONTENT_BLOCK_LAYOUT_LIMITS)
+        : block.layout
     onSave(block.id, {
       backgroundColor: parsed.data.backgroundColor || undefined,
       borderColor: parsed.data.borderColor || undefined,
@@ -203,6 +229,7 @@ export function ContentBlockSettingsDialog({
           }
         : undefined,
       customization: parsed.data.customization,
+      layout: nextLayout,
     })
     onOpenChange(false)
   }
@@ -262,6 +289,15 @@ export function ContentBlockSettingsDialog({
             />
           </TabsContent>
           <TabsContent value="settings" className="space-y-4">
+            {layoutRect ? (
+              <ElementLayoutGridFields
+                rect={layoutRect}
+                limits={CONTENT_BLOCK_LAYOUT_LIMITS}
+                onChange={setLayoutRect}
+                idPrefix="block-settings"
+                breakpointLabel={breakpoint}
+              />
+            ) : null}
             <ElementChromeSettingsFields
               value={chrome}
               onChange={setChrome}

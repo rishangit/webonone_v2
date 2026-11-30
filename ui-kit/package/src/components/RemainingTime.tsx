@@ -57,7 +57,7 @@ const remainingTimeVariants = cva(
 
 export type RemainingTimeKind = 'upcoming' | 'current' | 'ended'
 
-export type RemainingTimeRunStatus = 'scheduled' | 'started' | 'ended'
+export type RemainingTimeRunStatus = 'pending' | 'scheduled' | 'started' | 'ended'
 
 export type RemainingTimeState = {
   kind: RemainingTimeKind
@@ -107,7 +107,7 @@ export function resolveRemainingTime(
   }
 
   // Not started: never treat the window as "in progress" — countdown to start, or Due.
-  if (runStatus === 'scheduled') {
+  if (runStatus === 'pending' || runStatus === 'scheduled') {
     if (nowMs < start.getTime()) {
       const remaining = formatRemainingDuration(start.getTime() - nowMs)
       return { kind: 'upcoming', label: remaining || dueLabel }

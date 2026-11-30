@@ -4,6 +4,8 @@ import { z } from 'zod'
 import {
   Button,
   Checkbox,
+  DetailsPageColumn,
+  DetailsPageGrid,
   EditableSectionCard,
   FeaturePage,
   FormField,
@@ -298,8 +300,8 @@ export function DetailsPageDemo({ onBack }: { onBack?: () => void }) {
       onBack={onBack}
       backLabel="Back"
     >
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <DetailsPageGrid>
+        <DetailsPageColumn variant="main">
           <EditableSectionCard
             title="Profile"
             description="Identity and short bio for this account"
@@ -394,9 +396,9 @@ export function DetailsPageDemo({ onBack }: { onBack?: () => void }) {
               </>
             )}
           </EditableSectionCard>
-        </div>
+        </DetailsPageColumn>
 
-        <div className="flex flex-col gap-6 lg:col-span-1">
+        <DetailsPageColumn variant="side">
           <EditableSectionCard
             title="Contact"
             description="How others can reach you"
@@ -510,8 +512,8 @@ export function DetailsPageDemo({ onBack }: { onBack?: () => void }) {
               </>
             )}
           </EditableSectionCard>
-        </div>
-      </div>
+        </DetailsPageColumn>
+      </DetailsPageGrid>
     </FeaturePage>
   )
 }

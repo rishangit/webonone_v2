@@ -168,7 +168,7 @@ export function ProfilePage() {
       onBack={handleBack}
       backLabel={tc('back')}
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
         {profileError ? (
           <Alert variant="destructive">
             <AlertDescription>{profileError}</AlertDescription>

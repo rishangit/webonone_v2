@@ -147,8 +147,8 @@ export function StaffHistoryTokenDetailPage() {
       onBack={backToStaff}
       backLabel="Back"
     >
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+        <div className="flex flex-col gap-3 lg:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Session</CardTitle>
@@ -225,7 +225,7 @@ export function StaffHistoryTokenDetailPage() {
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6 lg:col-span-1">
+        <div className="flex flex-col gap-3 lg:col-span-1">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Staff</CardTitle>

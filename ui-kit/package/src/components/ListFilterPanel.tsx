@@ -32,7 +32,12 @@ function ListFilterTrigger({
       size="icon"
       aria-label={ariaLabel}
       aria-pressed={active}
-      className={cn('h-9 w-9 shrink-0', active && 'border-primary text-primary', className)}
+      className={cn(
+        'h-9 w-9 shrink-0',
+        active &&
+          'border-primary bg-primary text-primary-foreground hover:border-primary hover:bg-primary/90 hover:text-primary-foreground',
+        className,
+      )}
       onClick={onClick}
     >
       <SlidersHorizontal className="h-4 w-4" />

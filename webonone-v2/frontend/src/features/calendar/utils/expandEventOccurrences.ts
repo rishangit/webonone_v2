@@ -84,10 +84,40 @@ function toOccurrence(event: CompanyEvent, occurrenceDate: string): CompanyEvent
   }
 }
 
+function maxYmd(...values: string[]): string {
+  return values.reduce((max, value) => (value > max ? value : max), values[0] ?? '')
+}
+
+const OPEN_END_YMD = '2099-12-31'
+
+function durationSeriesEndYmd(event: CompanyEvent): string {
+  const additional = event.additionalOccurrenceDates ?? []
+  const base =
+    event.recurrenceUntil ??
+    (event.recurrence === 'none' ? event.startsOn : OPEN_END_YMD)
+  return additional.length > 0 ? maxYmd(base, ...additional) : base
+}
+
+function mergeAdditionalOccurrences(
+  event: CompanyEvent,
+  results: CompanyEventOccurrence[],
+  excluded: Set<string>,
+): CompanyEventOccurrence[] {
+  const seen = new Set(results.map((row) => row.occurrenceDate))
+  for (const date of event.additionalOccurrenceDates ?? []) {
+    if (excluded.has(date) || seen.has(date)) continue
+    results.push(toOccurrence(event, date))
+    seen.add(date)
+  }
+  results.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
+  return results
+}
+
 /** Expand an event series into occurrence rows (aligned with backend expandOccurrences). */
 export function expandEventOccurrences(event: CompanyEvent): CompanyEventOccurrence[] {
   const seriesStart = event.startsOn
-  const seriesEnd = event.recurrenceUntil ?? event.startsOn
+  const additional = event.additionalOccurrenceDates ?? []
+  const seriesEnd = durationSeriesEndYmd(event)
   const recurrence: EventRecurrence = event.recurrence
   const excluded = new Set(event.excludedDates ?? [])
 
@@ -96,9 +126,13 @@ export function expandEventOccurrences(event: CompanyEvent): CompanyEventOccurre
   }
 
   if (recurrence === 'none') {
-    return seriesStart <= seriesEnd && includeDate(seriesStart)
-      ? [toOccurrence(event, seriesStart)]
-      : []
+    const dates = [...new Set([seriesStart, ...additional])].sort()
+    return dates
+      .filter(
+        (occurrenceDate) =>
+          occurrenceDate <= seriesEnd && includeDate(occurrenceDate),
+      )
+      .map((occurrenceDate) => toOccurrence(event, occurrenceDate))
   }
 
   if (recurrence === 'monthly_first_week') {
@@ -111,7 +145,7 @@ export function expandEventOccurrences(event: CompanyEvent): CompanyEventOccurre
         results.push(toOccurrence(event, occurrence))
       }
     }
-    return results
+    return mergeAdditionalOccurrences(event, results, excluded)
   }
 
   if (recurrence === 'monthly_by_date') {
@@ -128,7 +162,7 @@ export function expandEventOccurrences(event: CompanyEvent): CompanyEventOccurre
         results.push(toOccurrence(event, occurrence))
       }
     }
-    return results
+    return mergeAdditionalOccurrences(event, results, excluded)
   }
 
   const weekdays =
@@ -145,5 +179,20 @@ export function expandEventOccurrences(event: CompanyEvent): CompanyEventOccurre
     }
     cursor = addDaysYmd(cursor, 1)
   }
-  return results
+  return mergeAdditionalOccurrences(event, results, excluded)
+}
+
+/** Upcoming/Past tabs — merge server session dates with local expansion (handles stale detail). */
+export function listEventSessionOccurrences(event: CompanyEvent): CompanyEventOccurrence[] {
+  const expanded = expandEventOccurrences(event)
+  const serverDates = event.sessionOccurrenceDates
+  if (!serverDates?.length) return expanded
+
+  const byDate = new Map(expanded.map((row) => [row.occurrenceDate, row]))
+  for (const occurrenceDate of serverDates) {
+    if (!byDate.has(occurrenceDate)) {
+      byDate.set(occurrenceDate, toOccurrence(event, occurrenceDate))
+    }
+  }
+  return [...byDate.values()].sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
 }

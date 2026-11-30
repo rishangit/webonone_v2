@@ -79,8 +79,8 @@ export function CompanyProductVariantDetailsPage() {
       ) : null}
 
       {variant && libraryProductId ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-          <div className="flex flex-col gap-6 lg:col-span-2">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+          <div className="flex flex-col gap-3 lg:col-span-2">
             <CompanyProductVariantSummaryCard
               variant={variant}
               companyProductId={productId}
@@ -99,7 +99,7 @@ export function CompanyProductVariantDetailsPage() {
             />
           </div>
 
-          <div className="flex flex-col gap-6 lg:col-span-1">
+          <div className="flex flex-col gap-3 lg:col-span-1">
             <CompanyProductVariantStockLimitsCard
               companyProductId={productId}
               libraryVariantId={variantId}

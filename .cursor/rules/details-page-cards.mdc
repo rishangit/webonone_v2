@@ -17,10 +17,10 @@ Use this pattern for **simple multi-field** details pages with **inline** page-l
 ```text
 FeaturePage
   onBack (icon before title) + actions: Edit | Cancel + Save (page-level — not per card)
-  Outer grid: grid grid-cols-1 items-start gap-6 lg:grid-cols-3
+  Outer: DetailsPageGrid (or detailsPageGridClassName)
               (Form wrap in edit → also space-y-0)
-    Left stack:  flex flex-col gap-6 lg:col-span-2   ← wide cards
-    Right stack: flex flex-col gap-6 lg:col-span-1   ← narrow cards
+    Left:  DetailsPageColumn variant="main"
+    Right: DetailsPageColumn variant="side"
       Each section → Card > CardHeader > CardContent (no Edit in header)
 ```
 
@@ -32,7 +32,7 @@ FeaturePage
 | Save / Cancel | Page-level in `actions` while editing; `Save` uses `form="<id>"` on the page `Form` |
 | Cards | Presentational only — no per-card Edit / Save / Cancel |
 | Title density | `CardTitle className="text-lg"` |
-| Gap | Same **`gap-6`** on outer grid and both stacks |
+| Gap | Same **`gap-3`** on outer grid and both stacks (`DetailsPageGrid` / `DetailsPageColumn` from `@webonone/ui-kit`) |
 | Top align | Outer `items-start`; independent column stacks |
 | Edit `Form` | Include **`space-y-0`** — `Form` defaults to `space-y-4` |
 | Read-only dates | Format as **`Oct 10, 2026`** — [date-display-format.mdc](date-display-format.mdc) · [skill](../skills/date-display/SKILL.md) |
@@ -83,4 +83,4 @@ npm run type-check
 npm run lint
 ```
 
-Confirm: Back icon always visible before the title; one Edit toggles all cards; Cancel/Save only in page header; equal `gap-6`; columns top-aligned.
+Confirm: Back icon always visible before the title; one Edit toggles all cards; Cancel/Save only in page header; equal `gap-3` (`DetailsPageGrid`); columns top-aligned.

@@ -45,6 +45,12 @@ export type CompanyEvent = {
   recurrenceUntil: string | null
   /** Dates inside the series range that do not generate sessions (skipped gaps). */
   excludedDates: string[]
+  /** Extra session dates for the same duration service + attendee. */
+  additionalOccurrenceDates?: string[]
+  /** Every session date for this event (merged appointments included). */
+  sessionOccurrenceDates?: string[]
+  /** Website booking dates still awaiting company approval. */
+  pendingOccurrenceDates?: string[]
   createdAt: string
   updatedAt: string
   /** Personal window events — dates where this user holds a token. */
@@ -53,10 +59,16 @@ export type CompanyEvent = {
   viewerIsAssignedStaff?: boolean
   /** Specific time events — users assigned by an issued session token. */
   tokenUsers?: EventTokenUser[]
+  /** Next upcoming session status for events list/cards; else latest past. */
+  listSessionStatus?: {
+    occurrenceDate: string
+    runStatus: SessionRunStatus
+    sessionIssue: 'staff_leave' | 'cancelled' | null
+  }
 }
 
 export type SessionTokenStatus = 'waiting' | 'serving' | 'completed'
-export type SessionRunStatus = 'scheduled' | 'started' | 'ended'
+export type SessionRunStatus = 'pending' | 'scheduled' | 'started' | 'ended'
 
 export type SessionScheduleChangeKind = 'delayed' | 'early'
 

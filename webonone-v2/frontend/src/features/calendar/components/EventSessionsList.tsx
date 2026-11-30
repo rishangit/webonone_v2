@@ -8,12 +8,23 @@ import {
   ItemListContent,
   ItemListEmpty,
   ItemListItem,
+  ItemListStatus,
+  itemListStatusClassName,
   RemainingTime,
   resolveRemainingTime,
   StatusTag,
   type StatusTagVariant,
 } from '@webonone/ui-kit'
+import { useAppSelector } from '@/app/store/hooks'
+import { AddDurationSessionDialog } from '@/features/calendar/components/AddDurationSessionDialog'
+import { ChangeSessionDialog } from '@/features/calendar/components/ChangeSessionDialog'
+import { EventSessionRowMenu } from '@/features/calendar/components/EventSessionRowMenu'
 import { ExpandEventUntilDialog } from '@/features/calendar/components/ExpandEventUntilDialog'
+import {
+  canAccessCompanySession,
+  canChangeSession,
+  canManageCompanyEvents,
+} from '@/features/session/utils/canAccessCompanySession'
 import { DAY_LABELS } from '@/features/staff/schemas/staffSchemas'
 import { eventsApi } from '@/features/calendar/services/eventsApi'
 import type {
@@ -22,7 +33,7 @@ import type {
   SessionRunStatus,
   SessionScheduleChangeKind,
 } from '@/features/calendar/types/event.types'
-import { expandEventOccurrences } from '@/features/calendar/utils/expandEventOccurrences'
+import { listEventSessionOccurrences } from '@/features/calendar/utils/expandEventOccurrences'
 import { SessionScheduleChangeMeta } from '@/features/calendar/components/SessionScheduleChangeMeta'
 import { formatCalendarYmd } from '@/shared/utils/formatLocaleDate'
 
@@ -36,9 +47,11 @@ type EventSessionsListProps = {
   /** Company admins can extend Specific time series Until from Upcoming. */
   canExpand?: boolean
   onExpanded?: () => void
+  onSessionsChanged?: (event?: CompanyEvent) => void
 }
 
 const RUN_STATUS_VARIANT: Record<SessionRunStatus, StatusTagVariant> = {
+  pending: 'pending',
   scheduled: 'pending',
   started: 'verified',
   ended: 'member',
@@ -57,6 +70,13 @@ function SessionRow({
   onOpen,
   showRemainingTime,
   dueLabel,
+  eventId,
+  canConfirmRow,
+  canOperate,
+  canManage,
+  canChangeSchedule,
+  onSessionChanged,
+  onChangeSchedule,
 }: {
   session: CompanyEventOccurrence
   now: Date
@@ -66,6 +86,13 @@ function SessionRow({
   /** Hide countdown when the session is past — StatusTag already covers ended state. */
   showRemainingTime: boolean
   dueLabel: string
+  eventId: string
+  canConfirmRow: boolean
+  canOperate: boolean
+  canManage: boolean
+  canChangeSchedule: boolean
+  onSessionChanged: () => void
+  onChangeSchedule: (occurrenceDate: string) => void
 }) {
   const runStatus = session.runStatus ?? 'scheduled'
 
@@ -99,16 +126,15 @@ function SessionRow({
           </div>
         </button>
       </ItemListContent>
-      <StatusTag
-        variant={session.sessionIssue ? 'rejected' : RUN_STATUS_VARIANT[runStatus]}
-        className="shrink-0 self-center"
-      >
-        {session.sessionIssue === 'staff_leave'
-          ? 'Staff leave'
-          : session.sessionIssue === 'cancelled'
-            ? 'Cancelled'
-            : statusLabel}
-      </StatusTag>
+      <ItemListStatus className={itemListStatusClassName}>
+        <StatusTag variant={session.sessionIssue ? 'rejected' : RUN_STATUS_VARIANT[runStatus]}>
+          {session.sessionIssue === 'staff_leave'
+            ? 'Staff leave'
+            : session.sessionIssue === 'cancelled'
+              ? 'Cancelled'
+              : statusLabel}
+        </StatusTag>
+      </ItemListStatus>
       {showRemainingTime ? (
         <RemainingTime
           start={session.start}
@@ -119,6 +145,17 @@ function SessionRow({
           appearance="plain"
         />
       ) : null}
+      <EventSessionRowMenu
+        eventId={eventId}
+        session={session}
+        canConfirm={canConfirmRow}
+        canOperate={canOperate}
+        canManage={canManage}
+        canChangeSchedule={canChangeSchedule}
+        onOpen={() => onOpen(session.occurrenceDate)}
+        onChanged={onSessionChanged}
+        onChangeSchedule={() => onChangeSchedule(session.occurrenceDate)}
+      />
     </ItemListItem>
   )
 }
@@ -129,14 +166,27 @@ export function EventSessionsList({
   personalOnly = false,
   canExpand = false,
   onExpanded,
+  onSessionsChanged,
 }: EventSessionsListProps) {
   const { t, i18n } = useTranslation('calendar')
   const navigate = useNavigate()
+  const activeRole = useAppSelector((s) => s.sessionRole.activeRole)
+  const activeCompanyId = useAppSelector((s) => s.sessionRole.activeCompanyId)
   const [expandOpen, setExpandOpen] = useState(false)
+  const [addDurationOpen, setAddDurationOpen] = useState(false)
+  const [changeScheduleDate, setChangeScheduleDate] = useState<string | null>(null)
+  const [occurrenceRefreshKey, setOccurrenceRefreshKey] = useState(0)
+  const canManage = canManageCompanyEvents(activeRole, activeCompanyId)
+  const canOperate = !personalOnly && canAccessCompanySession(activeRole, activeCompanyId)
+  const canChangeSchedule = canChangeSession(activeRole, activeCompanyId, event.viewerIsAssignedStaff)
+  const canConfirmRow = !personalOnly && (canManage || event.viewerIsAssignedStaff === true)
   const showExpand =
     canExpand && !personalOnly && event.timeMode === 'window' && Boolean(event.recurrenceUntil)
+  const showAddDuration =
+    canExpand && !personalOnly && event.timeMode === 'duration' && Boolean(event.attendeeUserId)
+  const showAddUpcoming = listTab === 'upcoming' && (showExpand || showAddDuration)
   const baseSessions = useMemo(() => {
-    const allSessions = expandEventOccurrences(event)
+    const allSessions = listEventSessionOccurrences(event)
     if (personalOnly && event.timeMode === 'window') {
       const tokenDates = event.tokenOccurrenceDates ?? []
       return allSessions.filter((session) => tokenDates.includes(session.occurrenceDate))
@@ -171,9 +221,20 @@ export function EventSessionsList({
     return () => window.clearInterval(id)
   }, [])
 
+  const occurrenceDateBounds = useMemo(() => {
+    const dates = baseSessions.map((session) => session.occurrenceDate)
+    if (dates.length === 0) {
+      return { from: event.startsOn, to: event.recurrenceUntil ?? event.startsOn }
+    }
+    return {
+      from: dates.reduce((min, date) => (date < min ? date : min), dates[0]!),
+      to: dates.reduce((max, date) => (date > max ? date : max), dates[0]!),
+    }
+  }, [baseSessions, event.recurrenceUntil, event.startsOn])
+
   useEffect(() => {
-    const from = event.startsOn
-    const to = event.recurrenceUntil ?? event.startsOn
+    const from = occurrenceDateBounds.from
+    const to = occurrenceDateBounds.to
     let cancelled = false
     void eventsApi
       .listOccurrences(from, to)
@@ -211,7 +272,15 @@ export function EventSessionsList({
     return () => {
       cancelled = true
     }
-  }, [event.id, event.startsOn, event.recurrenceUntil])
+  }, [
+    event.id,
+    event.pendingOccurrenceDates,
+    event.sessionOccurrenceDates,
+    event.additionalOccurrenceDates,
+    occurrenceDateBounds.from,
+    occurrenceDateBounds.to,
+    occurrenceRefreshKey,
+  ])
 
   const sessions = useMemo(
     () =>
@@ -257,6 +326,17 @@ export function EventSessionsList({
     navigate(`/calendar/events/${event.id}/sessions/${occurrenceDate}`)
   }
 
+  function bumpSessionState() {
+    setOccurrenceRefreshKey((value) => value + 1)
+    onSessionsChanged?.()
+  }
+
+  const changeScheduleSession =
+    changeScheduleDate != null
+      ? sessions.find((item) => item.occurrenceDate === changeScheduleDate)
+      : undefined
+  const relatedMemberCount = event.timeMode === 'duration' && event.attendeeUserId ? 1 : 0
+
   function renderRows(items: CompanyEventOccurrence[], showRemainingTime: boolean, empty: string) {
     if (items.length === 0) {
       return <ItemListEmpty>{empty}</ItemListEmpty>
@@ -273,6 +353,13 @@ export function EventSessionsList({
             onOpen={openSession}
             showRemainingTime={showRemainingTime}
             dueLabel={dueLabel}
+            eventId={event.id}
+            canConfirmRow={canConfirmRow}
+            canOperate={canOperate}
+            canManage={canManage}
+            canChangeSchedule={canChangeSchedule}
+            onSessionChanged={bumpSessionState}
+            onChangeSchedule={setChangeScheduleDate}
           />
         ))}
       </ItemList>
@@ -291,10 +378,17 @@ export function EventSessionsList({
                 : t('sessionsList.pastDescription')}
             </p>
           </div>
-          {showExpand && listTab === 'upcoming' ? (
-            <Button type="button" size="sm" onClick={() => setExpandOpen(true)}>
+          {showAddUpcoming ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                if (showAddDuration) setAddDurationOpen(true)
+                else setExpandOpen(true)
+              }}
+            >
               <Plus className="h-4 w-4" aria-hidden />
-              {t('sessionsList.add')}
+              {showAddDuration ? t('sessionsList.addDuration.button') : t('sessionsList.add')}
             </Button>
           ) : null}
         </div>
@@ -311,6 +405,33 @@ export function EventSessionsList({
           currentUntil={event.recurrenceUntil}
           onOpenChange={setExpandOpen}
           onExpanded={() => onExpanded?.()}
+        />
+      ) : null}
+      {showAddDuration ? (
+        <AddDurationSessionDialog
+          open={addDurationOpen}
+          event={event}
+          onOpenChange={setAddDurationOpen}
+          onAdded={(updated) => {
+            onSessionsChanged?.(updated)
+            onExpanded?.()
+          }}
+        />
+      ) : null}
+      {changeScheduleSession && changeScheduleDate ? (
+        <ChangeSessionDialog
+          open
+          eventId={event.id}
+          occurrenceDate={changeScheduleDate}
+          currentStartTime={changeScheduleSession.startTime}
+          currentEndTime={changeScheduleSession.endTime}
+          relatedMemberCount={relatedMemberCount}
+          onOpenChange={(open) => {
+            if (!open) {
+              setChangeScheduleDate(null)
+              bumpSessionState()
+            }
+          }}
         />
       ) : null}
     </>

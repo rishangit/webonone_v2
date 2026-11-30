@@ -273,6 +273,54 @@ export async function getSession(req: CompanySessionRequest, res: Response) {
   }
 }
 
+export async function addDurationEventSession(req: CompanySessionRequest, res: Response) {
+  const session = requireSession(req, res)
+  if (!session) return
+  try {
+    const item = await eventService.addDurationEventSession(
+      session.companyId,
+      String(req.params.id),
+      req.body,
+    )
+    res.status(201).json(item)
+  } catch (err) {
+    handleServiceError(err, res)
+  }
+}
+
+export async function confirmEventPendingAppointments(req: CompanySessionRequest, res: Response) {
+  const session = requireSession(req, res)
+  if (!session) return
+  try {
+    const item = await eventService.confirmEventPendingAppointments(
+      session.companyId,
+      String(req.params.id),
+      { userId: session.userId, role: session.role },
+    )
+    res.json(item)
+  } catch (err) {
+    handleServiceError(err, res)
+  }
+}
+
+export async function confirmSession(req: CompanySessionRequest, res: Response) {
+  const session = requireSession(req, res)
+  if (!session) return
+  const occurrenceDate = parseOccurrenceDate(req, res)
+  if (!occurrenceDate) return
+  try {
+    const detail = await eventService.confirmSessionSchedule(
+      session.companyId,
+      String(req.params.eventId),
+      occurrenceDate,
+      { userId: session.userId, role: session.role },
+    )
+    res.json(detail)
+  } catch (err) {
+    handleServiceError(err, res)
+  }
+}
+
 export async function startSession(req: CompanySessionRequest, res: Response) {
   const session = requireSession(req, res)
   if (!session) return

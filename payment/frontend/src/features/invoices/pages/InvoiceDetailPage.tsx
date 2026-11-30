@@ -217,8 +217,8 @@ export function InvoiceDetailPage() {
       ) : null}
 
       {invoice ? (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
-          <div className="flex flex-col gap-6 lg:col-span-2">
+        <div className="grid items-start gap-3 lg:grid-cols-3">
+          <div className="flex flex-col gap-3 lg:col-span-2">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between gap-4">
                 <CardTitle className="text-lg">{t('summary')}</CardTitle>
@@ -273,7 +273,7 @@ export function InvoiceDetailPage() {
             </Card>
           </div>
 
-          <div className="flex flex-col gap-6 lg:col-span-1">
+          <div className="flex flex-col gap-3 lg:col-span-1">
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">{t('referenceTitle')}</CardTitle>

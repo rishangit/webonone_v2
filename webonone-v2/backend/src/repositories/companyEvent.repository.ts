@@ -16,6 +16,7 @@ export interface CompanyEventRow {
   end_time: string
   weekdays: string | number[] | null
   excluded_dates: string | string[] | null
+  additional_occurrence_dates?: string | string[] | null
   recurrence:
     | 'none'
     | 'weekly'
@@ -49,6 +50,16 @@ export function parseWeekdays(value: string | number[] | null | undefined): numb
 const YMD = /^\d{4}-\d{2}-\d{2}$/
 
 export function parseExcludedDates(value: string | string[] | null | undefined): string[] {
+  return parseYmdDateList(value)
+}
+
+export function parseAdditionalOccurrenceDates(
+  value: string | string[] | null | undefined,
+): string[] {
+  return parseYmdDateList(value)
+}
+
+function parseYmdDateList(value: string | string[] | null | undefined): string[] {
   if (value == null) return []
   const raw = Array.isArray(value)
     ? value
@@ -244,6 +255,24 @@ export async function findEventById(
     .first()
 }
 
+/** One duration series per company service + attendee (sessions share one event card). */
+export async function findDurationEventForMerge(
+  companyId: string,
+  serviceId: string,
+  attendeeUserId: string,
+): Promise<CompanyEventRow | undefined> {
+  return db<CompanyEventRow>('company_events')
+    .where({
+      company_id: companyId,
+      time_mode: 'duration',
+      service_id: serviceId,
+      attendee_user_id: attendeeUserId,
+    })
+    .orderBy('starts_on', 'asc')
+    .orderBy('created_at', 'asc')
+    .first()
+}
+
 export async function insertEvent(row: {
   id: string
   company_id: string
@@ -259,6 +288,7 @@ export async function insertEvent(row: {
   end_time: string
   weekdays: number[]
   excluded_dates?: string[]
+  additional_occurrence_dates?: string[]
   recurrence: EventRecurrence
   recurrence_until: string | null
 }): Promise<CompanyEventRow> {
@@ -266,6 +296,7 @@ export async function insertEvent(row: {
     ...row,
     weekdays: JSON.stringify(row.weekdays),
     excluded_dates: JSON.stringify(row.excluded_dates ?? []),
+    additional_occurrence_dates: JSON.stringify(row.additional_occurrence_dates ?? []),
     created_at: db.fn.now(3),
     updated_at: db.fn.now(3),
   })
@@ -290,11 +321,12 @@ export async function updateEvent(
     end_time: string
     weekdays: number[]
     excluded_dates: string[]
+    additional_occurrence_dates: string[]
     recurrence: EventRecurrence
     recurrence_until: string | null
   }>,
 ): Promise<CompanyEventRow | undefined> {
-  const { weekdays, excluded_dates, ...rest } = patch
+  const { weekdays, excluded_dates, additional_occurrence_dates, ...rest } = patch
   await db('company_events')
     .where({ id: eventId, company_id: companyId })
     .update({
@@ -303,11 +335,131 @@ export async function updateEvent(
       ...(excluded_dates !== undefined
         ? { excluded_dates: JSON.stringify(excluded_dates) }
         : {}),
+      ...(additional_occurrence_dates !== undefined
+        ? { additional_occurrence_dates: JSON.stringify(additional_occurrence_dates) }
+        : {}),
       updated_at: db.fn.now(3),
     })
   return findEventById(companyId, eventId)
 }
 
+export async function reassignSessionChildren(
+  companyId: string,
+  fromEventId: string,
+  toEventId: string,
+): Promise<void> {
+  await db.transaction(async (trx) => {
+    const runs = await trx('company_event_session_runs')
+      .where({ company_id: companyId, event_id: fromEventId })
+      .select<{ id: string; occurrence_date: string | Date }[]>('id', 'occurrence_date')
+    for (const run of runs) {
+      const occurrenceDate =
+        typeof run.occurrence_date === 'string'
+          ? run.occurrence_date.slice(0, 10)
+          : run.occurrence_date.toISOString().slice(0, 10)
+      const existing = await trx('company_event_session_runs')
+        .where({ company_id: companyId, event_id: toEventId, occurrence_date: occurrenceDate })
+        .first()
+      if (existing) {
+        await trx('company_event_session_runs').where({ id: run.id }).delete()
+      } else {
+        await trx('company_event_session_runs')
+          .where({ id: run.id })
+          .update({ event_id: toEventId })
+      }
+    }
+
+    const tokens = await trx('company_event_session_tokens')
+      .where({ company_id: companyId, event_id: fromEventId })
+      .select<{ id: string; occurrence_date: string | Date; user_id: string }[]>(
+        'id',
+        'occurrence_date',
+        'user_id',
+      )
+    for (const token of tokens) {
+      const occurrenceDate =
+        typeof token.occurrence_date === 'string'
+          ? token.occurrence_date.slice(0, 10)
+          : token.occurrence_date.toISOString().slice(0, 10)
+      const existing = await trx('company_event_session_tokens')
+        .where({
+          company_id: companyId,
+          event_id: toEventId,
+          occurrence_date: occurrenceDate,
+          user_id: token.user_id,
+        })
+        .first()
+      if (existing) {
+        await trx('company_event_session_tokens').where({ id: token.id }).delete()
+      } else {
+        await trx('company_event_session_tokens')
+          .where({ id: token.id })
+          .update({ event_id: toEventId })
+      }
+    }
+
+    const checkIns = await trx('company_event_session_check_ins')
+      .where({ company_id: companyId, event_id: fromEventId })
+      .select<{ id: string; occurrence_date: string | Date; user_id: string }[]>(
+        'id',
+        'occurrence_date',
+        'user_id',
+      )
+    for (const row of checkIns) {
+      const occurrenceDate =
+        typeof row.occurrence_date === 'string'
+          ? row.occurrence_date.slice(0, 10)
+          : row.occurrence_date.toISOString().slice(0, 10)
+      const existing = await trx('company_event_session_check_ins')
+        .where({
+          company_id: companyId,
+          event_id: toEventId,
+          occurrence_date: occurrenceDate,
+          user_id: row.user_id,
+        })
+        .first()
+      if (existing) {
+        await trx('company_event_session_check_ins').where({ id: row.id }).delete()
+      } else {
+        await trx('company_event_session_check_ins')
+          .where({ id: row.id })
+          .update({ event_id: toEventId })
+      }
+    }
+  })
+}
+
 export async function deleteEvent(companyId: string, eventId: string): Promise<number> {
   return db('company_events').where({ id: eventId, company_id: companyId }).delete()
+}
+
+function normalizeOccurrenceYmd(value: string | Date): string {
+  if (typeof value === 'string') return value.slice(0, 10)
+  return value.toISOString().slice(0, 10)
+}
+
+/** Distinct session dates already stored for an event (runs, tokens, check-ins). */
+export async function listDistinctOccurrenceDatesForEvent(
+  companyId: string,
+  eventId: string,
+): Promise<string[]> {
+  const [runs, tokens, checkIns] = await Promise.all([
+    db('company_event_session_runs')
+      .where({ company_id: companyId, event_id: eventId })
+      .distinct('occurrence_date')
+      .select<{ occurrence_date: string | Date }[]>('occurrence_date'),
+    db('company_event_session_tokens')
+      .where({ company_id: companyId, event_id: eventId })
+      .distinct('occurrence_date')
+      .select<{ occurrence_date: string | Date }[]>('occurrence_date'),
+    db('company_event_session_check_ins')
+      .where({ company_id: companyId, event_id: eventId })
+      .distinct('occurrence_date')
+      .select<{ occurrence_date: string | Date }[]>('occurrence_date'),
+  ])
+  const dates = [...runs, ...tokens, ...checkIns]
+    .map((row) => normalizeOccurrenceYmd(row.occurrence_date))
+    .filter((ymd) => YMD.test(ymd))
+    .sort()
+  return [...new Set(dates)]
 }

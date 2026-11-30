@@ -61,7 +61,7 @@ export function ScheduleScreen() {
   const { t } = useTranslation('calendar')
   const router = useRouter()
   const { user } = useSession()
-  const [view, setView] = useState<FullCalendarView>('month')
+  const [view, setView] = useState<FullCalendarView>('week')
   const [anchorDate, setAnchorDate] = useState(() => new Date())
   const [occurrences, setOccurrences] = useState<CompanyEventOccurrence[]>([])
   const [loading, setLoading] = useState(true)

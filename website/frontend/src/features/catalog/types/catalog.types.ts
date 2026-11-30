@@ -109,6 +109,17 @@ export type CatalogSessionItem = {
   spaceName: string | null
 }
 
+export type DurationAppointmentItem = {
+  id: string
+  startsOn: string
+  startTime: string
+  endTime: string
+  recurrence: string
+  recurrenceUntil: string | null
+  staffId: string | null
+  spaceId: string | null
+}
+
 export type SessionTokenItem = {
   id: string
   companyId: string

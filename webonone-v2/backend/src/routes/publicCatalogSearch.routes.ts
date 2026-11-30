@@ -3,7 +3,10 @@ import * as publicCatalogSearchController from '../controllers/publicCatalogSear
 import { requireAuth } from '../middleware/auth.js'
 import { requireInternalAuth } from '../middleware/internalAuth.js'
 import { validateBody } from '../middleware/validateBody.js'
-import { bookPublicSessionTokenBodySchema } from '../schemas/companyEventSchemas.js'
+import {
+  bookPublicDurationAppointmentBodySchema,
+  bookPublicSessionTokenBodySchema,
+} from '../schemas/companyEventSchemas.js'
 
 const router = Router()
 
@@ -69,6 +72,14 @@ router.post(
   requireAuth,
   validateBody(bookPublicSessionTokenBodySchema),
   publicCatalogSearchController.bookPublicToken,
+)
+
+/** Self-serve: book a Duration service appointment (creates a calendar event). */
+router.post(
+  '/public/catalog/services/:serviceId/appointments',
+  requireAuth,
+  validateBody(bookPublicDurationAppointmentBodySchema),
+  publicCatalogSearchController.bookPublicDurationAppointment,
 )
 
 export default router

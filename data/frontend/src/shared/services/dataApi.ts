@@ -151,17 +151,35 @@ export const dataApi = {
   getProductVariant(productId: string, variantId: string) {
     return apiClient<ProductVariant>(`/products/${productId}/variants/${variantId}`)
   },
+  getProductVariantByBarcode(barcode: string) {
+    return apiClient<ProductVariant>(`/product-variants/by-barcode/${encodeURIComponent(barcode)}`)
+  },
   createProductVariant(
     productId: string,
     body: {
       name: string
       sku: string
+      barcode?: string
       kind: 'default' | 'custom'
       attribute_value_ids?: string[]
     },
   ) {
     return apiClient<ProductVariant>(`/products/${productId}/variants`, {
       method: 'POST',
+      body: JSON.stringify(body),
+    })
+  },
+  updateProductVariant(
+    productId: string,
+    variantId: string,
+    body: {
+      name: string
+      sku: string
+      barcode?: string
+    },
+  ) {
+    return apiClient<ProductVariant>(`/products/${productId}/variants/${variantId}`, {
+      method: 'PATCH',
       body: JSON.stringify(body),
     })
   },

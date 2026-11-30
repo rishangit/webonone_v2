@@ -112,9 +112,9 @@ export function HomePage() {
       ) : null}
 
       {!isSuperAdmin && (audience || canViewSmsCredits) ? (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="grid items-start gap-3 lg:grid-cols-3">
           {audience ? (
-            <div className="flex flex-col gap-6 lg:col-span-2">
+            <div className="flex flex-col gap-3 lg:col-span-2">
               <Card variant="list">
                 <CardHeader>
                   <CardTitle className="text-lg">{t('todayTitle')}</CardTitle>
@@ -132,7 +132,7 @@ export function HomePage() {
             </div>
           ) : null}
           <div
-            className={`flex flex-col gap-6 lg:col-span-1${audience ? '' : ' lg:col-start-3'}`}
+            className={`flex flex-col gap-3 lg:col-span-1${audience ? '' : ' lg:col-start-3'}`}
           >
             {canViewSmsCredits ? <SmsCreditsFrame /> : null}
             {audience ? (

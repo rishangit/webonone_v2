@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
-import { PLATFORM_MESSAGE_TYPES } from '@webonone/platform-embed'
+import { PlatformAlertConfirmDialog, PLATFORM_MESSAGE_TYPES } from '@webonone/platform-embed'
 import {
   Alert,
   AlertDescription,
@@ -26,6 +26,7 @@ import {
   type StatusTagVariant,
 } from '@webonone/ui-kit'
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks'
+import { isAllowedParentOrigin } from '@/features/auth/utils/identityConfig'
 import { overlayIdentityFromSessionUser } from '@/shared/utils/overlayIdentityFromSessionUser'
 import { IssueTokenDialog } from '@/features/calendar/components/IssueTokenDialog'
 import { ChangeSessionDialog } from '@/features/calendar/components/ChangeSessionDialog'
@@ -58,7 +59,6 @@ import {
   isPersonalCalendarSession,
 } from '@/features/session/utils/canAccessCompanySession'
 import { resolvePosEnabledKinds } from '@/features/sales/utils/posEnabledKinds'
-import { ReassignSessionStaffDialog } from '@/features/calendar/components/ReassignSessionStaffDialog'
 import { sessionTokensApi } from '@/features/calendar/services/sessionTokensApi'
 import { SessionControlTimingField } from '@/features/calendar/components/SessionControlTimingField'
 import { expandEventOccurrences } from '@/features/calendar/utils/expandEventOccurrences'
@@ -101,13 +101,8 @@ function tokenFormSubmissionKey(tokenId: string, formId: string): string {
   return `${tokenId}:${formId}`
 }
 
-const RUN_STATUS_LABEL: Record<SessionRunStatus, string> = {
-  scheduled: 'Scheduled',
-  started: 'Started',
-  ended: 'Ended',
-}
-
 const RUN_STATUS_VARIANT: Record<SessionRunStatus, StatusTagVariant> = {
+  pending: 'pending',
   scheduled: 'pending',
   started: 'verified',
   ended: 'member',
@@ -172,8 +167,8 @@ export function SessionDetailsPage() {
   const checkInActionStatus = useAppSelector((s) => s.sessionCheckIns.actionStatus)
   const [issueOpen, setIssueOpen] = useState(false)
   const [changeOpen, setChangeOpen] = useState(false)
-  const [reassignOpen, setReassignOpen] = useState(false)
   const [cancelBusy, setCancelBusy] = useState(false)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
   const sessionAssignedStaff = useAppSelector((s) => s.sessionTokens.viewerIsAssignedStaff)
   const [submissionByTokenForm, setSubmissionByTokenForm] = useState<Record<string, string>>({})
   const [attendeeSubmissionId, setAttendeeSubmissionId] = useState<string | null>(null)
@@ -360,6 +355,7 @@ export function SessionDetailsPage() {
     Boolean(activeCompanyId) &&
     (sessionAssignedStaff || detail?.viewerIsAssignedStaff === true)
   const canManageSession = canManageCompanyEvents(activeRole, activeCompanyId)
+  const [confirmingSchedule, setConfirmingSchedule] = useState(false)
 
   useEffect(() => {
     const switchedToOverview =
@@ -478,6 +474,37 @@ export function SessionDetailsPage() {
   const actionBusy = actionStatus === 'saving'
   const runStatus = run?.status ?? 'scheduled'
   const canOperateSession = canAccessCompanySession(activeRole, activeCompanyId) && !sessionIssue
+  const canConfirmSession =
+    !isPersonal &&
+    runStatus === 'pending' &&
+    (canManageSession || isAssignedStaff) &&
+    !sessionIssue
+
+  async function handleConfirmSession() {
+    if (!eventId || !occurrenceDate) return
+    setConfirmingSchedule(true)
+    try {
+      await sessionTokensApi.confirmSchedule(eventId, occurrenceDate)
+      dispatch(
+        sessionTokensActions.fetchListRequested({
+          eventId,
+          occurrenceDate,
+          silent: true,
+        }),
+      )
+      toast({ title: t('sessionDetail.controls.toastConfirmSuccess') })
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : t('sessionDetail.controls.toastConfirmFailed')
+      toast({
+        title: t('sessionDetail.controls.toastConfirmFailed'),
+        description: message,
+        variant: 'destructive',
+      })
+    } finally {
+      setConfirmingSchedule(false)
+    }
+  }
   const canSellDuringSession = canOperateSession && runStatus === 'started'
   const checkedInUserIds = useMemo(() => {
     const ids = new Set(checkIns.map((item) => item.userId))
@@ -788,8 +815,8 @@ export function SessionDetailsPage() {
   const overviewGalleryImages = combineEventGalleryImages(detail)
 
   const overviewGrid = (
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+        <div className="flex flex-col gap-3 lg:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Service</CardTitle>
@@ -835,8 +862,10 @@ export function SessionDetailsPage() {
             <Alert variant="destructive">
               <AlertDescription>
                 {sessionIssue === 'staff_leave'
-                  ? `Assigned staff (${effectiveStaffDisplayName ?? detail.staffDisplayName}) is on leave for this session. Cancel the session or reassign another staff member.`
-                  : 'This session is cancelled and is hidden from customers.'}
+                  ? t('schedule.issue.staffLeaveDetail', {
+                      name: effectiveStaffDisplayName ?? detail.staffDisplayName ?? '—',
+                    })
+                  : t('schedule.issue.cancelledDetail')}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -857,7 +886,7 @@ export function SessionDetailsPage() {
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-muted-foreground">Status</p>
                   <StatusTag variant={RUN_STATUS_VARIANT[runStatus]}>
-                    {RUN_STATUS_LABEL[runStatus]}
+                    {t(`sessionStatus.${runStatus}`)}
                   </StatusTag>
                 </div>
                 {formTemplateId && detail.attendeeUserId ? (
@@ -1029,7 +1058,7 @@ export function SessionDetailsPage() {
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-6 lg:col-span-1">
+        <div className="flex flex-col gap-3 lg:col-span-1">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">{t('sessionDetail.controls.title')}</CardTitle>
@@ -1046,9 +1075,14 @@ export function SessionDetailsPage() {
                     {t('sessionDetail.controls.status')}
                   </p>
                   <StatusTag variant={RUN_STATUS_VARIANT[runStatus]}>
-                    {RUN_STATUS_LABEL[runStatus]}
+                    {t(`sessionStatus.${runStatus}`)}
                   </StatusTag>
                 </div>
+                {runStatus === 'pending' ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('sessionDetail.controls.confirmSessionHint')}
+                  </p>
+                ) : null}
                 <SessionControlTimingField
                   label={t('sessionDetail.controls.startedAt')}
                   display={startedControlDisplay}
@@ -1060,6 +1094,18 @@ export function SessionDetailsPage() {
                   t={t}
                 />
               </div>
+
+              {canConfirmSession && sessionKey ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="w-full"
+                  disabled={confirmingSchedule || actionBusy}
+                  onClick={() => void handleConfirmSession()}
+                >
+                  {t('sessionDetail.controls.confirmSession')}
+                </Button>
+              ) : null}
 
               {canOperateSession && runStatus === 'scheduled' && sessionKey ? (
                 <Button
@@ -1089,6 +1135,19 @@ export function SessionDetailsPage() {
                 <p className="text-sm text-muted-foreground">
                   {t('sessionDetail.controls.durationEnded')}
                 </p>
+              ) : null}
+
+              {canManageSession && sessionKey && sessionIssue !== 'cancelled' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  disabled={cancelBusy || actionBusy}
+                  onClick={() => setCancelConfirmOpen(true)}
+                >
+                  {t('sessionsList.cancelSession')}
+                </Button>
               ) : null}
             </CardContent>
           </Card>
@@ -1140,55 +1199,6 @@ export function SessionDetailsPage() {
               </CardContent>
             </Card>
           ) : null}
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Staff</CardTitle>
-              <CardDescription>Staff member delivering the service</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <DetailField
-                label="Name"
-                value={effectiveStaffDisplayName ?? detail.staffDisplayName ?? '—'}
-              />
-              {canManageSession && sessionKey ? (
-                <div className="flex flex-wrap gap-2">
-                  {sessionIssue !== 'cancelled' ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={cancelBusy}
-                      onClick={() => {
-                        if (!window.confirm('Cancel this session for customers?')) return
-                        setCancelBusy(true)
-                        void sessionTokensApi
-                          .cancel(sessionKey.eventId, sessionKey.occurrenceDate)
-                          .then(() =>
-                            dispatch(
-                              sessionTokensActions.fetchListRequested({
-                                eventId: sessionKey.eventId,
-                                occurrenceDate: sessionKey.occurrenceDate,
-                              }),
-                            ),
-                          )
-                          .finally(() => setCancelBusy(false))
-                      }}
-                    >
-                      Cancel session
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setReassignOpen(true)}
-                  >
-                    Reassign staff
-                  </Button>
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
 
           {showAttendee && !isDuration ? (
             <Card>
@@ -1300,23 +1310,42 @@ export function SessionDetailsPage() {
         />
       ) : null}
 
-      {canManageSession && eventId && occurrenceDate ? (
-        <ReassignSessionStaffDialog
-          open={reassignOpen}
-          eventId={eventId}
-          occurrenceDate={occurrenceDate}
-          currentStaffId={detail.staffId}
-          onOpenChange={setReassignOpen}
-          onReassigned={() =>
-            dispatch(
-              sessionTokensActions.fetchListRequested({
-                eventId,
-                occurrenceDate,
-              }),
-            )
-          }
+      {canManageSession && sessionKey && sessionIssue !== 'cancelled' ? (
+        <PlatformAlertConfirmDialog
+          open={cancelConfirmOpen}
+          title={t('sessionsList.cancelTitle')}
+          description={t('sessionsList.cancelDescription')}
+          isAllowedParentOrigin={isAllowedParentOrigin}
+          submitLabel={t('sessionsList.cancelSession')}
+          confirmDisabled={cancelBusy || actionBusy}
+          onOpenChange={setCancelConfirmOpen}
+          onConfirm={() => {
+            if (!sessionKey) return
+            setCancelBusy(true)
+            void sessionTokensApi
+              .cancel(sessionKey.eventId, sessionKey.occurrenceDate)
+              .then(() => {
+                toast({ title: t('sessionsList.toastCancelSuccess') })
+                dispatch(
+                  sessionTokensActions.fetchListRequested({
+                    eventId: sessionKey.eventId,
+                    occurrenceDate: sessionKey.occurrenceDate,
+                  }),
+                )
+              })
+              .catch((err: unknown) => {
+                const description = err instanceof Error ? err.message : undefined
+                toast({
+                  title: t('sessionsList.toastCancelFailed'),
+                  description,
+                  variant: 'destructive',
+                })
+              })
+              .finally(() => setCancelBusy(false))
+          }}
         />
       ) : null}
+
     </FeaturePage>
   )
 }

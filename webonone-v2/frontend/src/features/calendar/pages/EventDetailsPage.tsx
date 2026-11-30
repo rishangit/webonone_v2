@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import {
   Alert,
   AlertDescription,
+  Button,
   Card,
   CardContent,
   CardDescription,
@@ -12,6 +13,7 @@ import {
   EditableSectionCard,
   FeaturePage,
   ImageCarousel,
+  useToast,
 } from '@webonone/ui-kit'
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks'
 import { overlayIdentityFromSessionUser } from '@/shared/utils/overlayIdentityFromSessionUser'
@@ -29,6 +31,7 @@ import {
   type EventWizardStep,
 } from '@/features/calendar/schemas/eventSchemas'
 import { eventsActions } from '@/features/calendar/store'
+import { eventsApi } from '@/features/calendar/services/eventsApi'
 import { formatLocaleDateTime } from '@/shared/utils/formatLocaleDate'
 import type { CompanyEvent } from '@/features/calendar/types/event.types'
 import { combineEventGalleryImages } from '@/features/calendar/utils/combineEventGalleryImages'
@@ -75,6 +78,8 @@ export function EventDetailsPage() {
 
   const { t, i18n } = useTranslation('calendar')
   const [dialog, setDialog] = useState<{ initialStep: EventWizardStep } | null>(null)
+  const [approvingPending, setApprovingPending] = useState(false)
+  const { toast } = useToast()
   const [rawTab, setTab] = useDetailTabParam(EVENT_DETAIL_TAB_PARAM, 'overview')
   const tab: EventDetailTabId = rawTab === 'sessions' ? 'upcoming' : rawTab
 
@@ -96,6 +101,45 @@ export function EventDetailsPage() {
 
   const canEdit = selectionComplete && canManageCompanyEvents(activeRole, activeCompanyId)
   const isDuration = detail?.timeMode === 'duration'
+  const isPersonal = isPersonalCalendarSession(activeRole, activeCompanyId)
+  const pendingCount = detail?.pendingOccurrenceDates?.length ?? 0
+  const canApproveWebBookings =
+    !isPersonal &&
+    pendingCount > 0 &&
+    (canEdit || detail?.viewerIsAssignedStaff === true)
+
+  async function approveAllPending() {
+    if (!eventId) return
+    setApprovingPending(true)
+    try {
+      await eventsApi.confirmPendingAppointments(eventId)
+      dispatch(eventsActions.fetchDetailRequested({ id: eventId, force: true }))
+      toast({ title: t('eventDetail.approvePendingSuccess') })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t('eventDetail.approvePendingFailed')
+      toast({
+        title: t('eventDetail.approvePendingFailed'),
+        description: message,
+        variant: 'destructive',
+      })
+    } finally {
+      setApprovingPending(false)
+    }
+  }
+
+  function refreshEventDetail(updated?: CompanyEvent) {
+    const targetId = updated?.id ?? eventId
+    if (updated && targetId !== eventId) {
+      navigate(`/calendar/events/${targetId}`, { replace: true })
+    }
+    if (updated) {
+      dispatch(eventsActions.fetchDetailSucceeded(updated))
+    }
+    if (targetId) {
+      dispatch(eventsActions.fetchDetailRequested({ id: targetId, force: true }))
+    }
+    dispatch(eventsActions.loadListRequested({ force: true }))
+  }
 
   function openWizard(initialStep: EventWizardStep) {
     setDialog({ initialStep })
@@ -142,8 +186,36 @@ export function EventDetailsPage() {
   const overviewGalleryImages = combineEventGalleryImages(detail)
 
   const overviewPanel = (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">
+        {pendingCount > 0 ? (
+          <Alert variant={canApproveWebBookings ? 'default' : undefined}>
+            <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="font-medium text-foreground">
+                  {canApproveWebBookings
+                    ? t('eventDetail.pendingAppointmentsTitle')
+                    : t('eventDetail.pendingAppointmentsCustomer')}
+                </p>
+                {canApproveWebBookings ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('eventDetail.pendingAppointmentsDescription', { count: pendingCount })}
+                  </p>
+                ) : null}
+              </div>
+              {canApproveWebBookings ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={approvingPending}
+                  onClick={() => void approveAllPending()}
+                >
+                  {t('eventDetail.approvePendingAppointments')}
+                </Button>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
         <EditableSectionCard
           title="Service"
           description="Catalog service for this event"
@@ -205,7 +277,7 @@ export function EventDetailsPage() {
         </EditableSectionCard>
       </div>
 
-      <div className="flex flex-col gap-6 lg:col-span-1">
+      <div className="flex flex-col gap-3 lg:col-span-1">
         {showAttendee ? (
           <EditableSectionCard
             title="Attendee"
@@ -260,22 +332,20 @@ export function EventDetailsPage() {
           <EventSessionsList
             event={detail}
             listTab="upcoming"
-            personalOnly={isPersonalCalendarSession(activeRole, activeCompanyId)}
+            personalOnly={isPersonal}
             canExpand={canEdit}
-            onExpanded={() =>
-              dispatch(eventsActions.fetchDetailRequested({ id: eventId, force: true }))
-            }
+            onSessionsChanged={refreshEventDetail}
+            onExpanded={refreshEventDetail}
           />
         }
         past={
           <EventSessionsList
             event={detail}
             listTab="past"
-            personalOnly={isPersonalCalendarSession(activeRole, activeCompanyId)}
+            personalOnly={isPersonal}
             canExpand={canEdit}
-            onExpanded={() =>
-              dispatch(eventsActions.fetchDetailRequested({ id: eventId, force: true }))
-            }
+            onSessionsChanged={refreshEventDetail}
+            onExpanded={refreshEventDetail}
           />
         }
       />

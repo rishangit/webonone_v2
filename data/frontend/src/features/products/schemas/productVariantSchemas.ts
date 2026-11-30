@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { CatalogAttributeValue } from '@/shared/types/data.types'
+import { generateVariantBarcodeSeed } from '@webonone/ui-kit'
+import type { CatalogAttributeValue, ProductVariant } from '@/shared/types/data.types'
 
 export type ProductVariantKind = 'default' | 'custom'
 
@@ -11,6 +12,7 @@ export type ProductVariantWizardFormValues = {
   selectedValueByAttributeId: Record<string, string>
   name: string
   sku: string
+  barcode: string
 }
 
 export const EMPTY_PRODUCT_VARIANT_WIZARD_VALUES: ProductVariantWizardFormValues = {
@@ -18,6 +20,7 @@ export const EMPTY_PRODUCT_VARIANT_WIZARD_VALUES: ProductVariantWizardFormValues
   selectedValueByAttributeId: {},
   name: '',
   sku: '',
+  barcode: '',
 }
 
 export function parseProductVariantWizardStep(
@@ -70,6 +73,15 @@ export function productVariantWizardStep1Schema(attributes: CatalogAttributeValu
 export const productVariantWizardStep2Schema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(255),
   sku: z.string().trim().min(1, 'SKU is required').max(255),
+  barcode: z
+    .string()
+    .trim()
+    .max(32)
+    .optional()
+    .refine(
+      (value) => !value || (value.length >= 4 && /^[0-9A-Za-z\-]+$/.test(value)),
+      'Barcode must be 4–32 characters (letters, digits, hyphens)',
+    ),
 })
 
 export function toCreateProductVariantPayload(
@@ -78,6 +90,7 @@ export function toCreateProductVariantPayload(
 ): {
   name: string
   sku: string
+  barcode?: string
   kind: ProductVariantKind
   attribute_value_ids: string[]
 } {
@@ -88,11 +101,58 @@ export function toCreateProductVariantPayload(
           .filter((id): id is string => Boolean(id))
       : []
 
+  const barcode = values.barcode.trim()
   return {
     name: values.name.trim(),
     sku: values.sku.trim(),
+    ...(barcode ? { barcode } : {}),
     kind: values.kind,
     attribute_value_ids,
+  }
+}
+
+export function generateVariantBarcode(): string {
+  return generateVariantBarcodeSeed()
+}
+
+export function toUpdateProductVariantPayload(values: ProductVariantWizardFormValues): {
+  name: string
+  sku: string
+  barcode?: string
+} {
+  const barcode = values.barcode.trim()
+  return {
+    name: values.name.trim(),
+    sku: values.sku.trim(),
+    barcode,
+  }
+}
+
+export function productVariantToWizardValues(
+  variant: ProductVariant,
+  attributes: CatalogAttributeValue[],
+): ProductVariantWizardFormValues {
+  const selectedValueByAttributeId: Record<string, string> = {}
+  for (const row of variant.values) {
+    selectedValueByAttributeId[row.attributeId] = row.attributeValueId
+  }
+
+  const kind: ProductVariantKind = variant.isDefault ? 'default' : 'custom'
+
+  if (kind === 'default') {
+    for (const attr of attributes) {
+      if (attr.values.length === 0) continue
+      const defaultValue = attr.values.find((value) => value.isDefault) ?? attr.values[0]
+      if (defaultValue) selectedValueByAttributeId[attr.attributeId] = defaultValue.id
+    }
+  }
+
+  return {
+    kind,
+    selectedValueByAttributeId,
+    name: variant.name,
+    sku: variant.sku,
+    barcode: variant.barcode ?? '',
   }
 }
 

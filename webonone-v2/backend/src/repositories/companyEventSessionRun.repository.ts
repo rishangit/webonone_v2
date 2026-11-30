@@ -1,6 +1,6 @@
 import { db } from '../models/db.js'
 
-export type SessionRunStatus = 'scheduled' | 'started' | 'ended'
+export type SessionRunStatus = 'pending' | 'scheduled' | 'started' | 'ended'
 
 export interface CompanyEventSessionRunRow {
   id: string
@@ -33,6 +33,27 @@ export async function findRunForSession(
       occurrence_date: occurrenceDate,
     })
     .first()
+}
+
+/** Website bookings awaiting company approval. */
+export async function listPendingOccurrenceDatesForEvent(
+  companyId: string,
+  eventId: string,
+): Promise<string[]> {
+  const rows = await db<CompanyEventSessionRunRow>('company_event_session_runs')
+    .where({
+      company_id: companyId,
+      event_id: eventId,
+      status: 'pending',
+    })
+    .orderBy('occurrence_date', 'asc')
+    .select('occurrence_date')
+  return rows
+    .map((row) => {
+      const value = row.occurrence_date
+      return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10)
+    })
+    .filter((ymd) => /^\d{4}-\d{2}-\d{2}$/.test(ymd))
 }
 
 /** Batch load runs for occurrence lists (dashboard / calendar range). */

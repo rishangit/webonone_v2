@@ -284,6 +284,18 @@ function minutesBetween(start: string, end: string): number | null {
   return diff > 0 ? diff : null
 }
 
+export function serviceOptionFromCompanyEvent(event: CompanyEvent): EventServiceOption {
+  const isWindow = event.timeMode === 'window'
+  return {
+    id: event.serviceId,
+    name: event.serviceName,
+    timeMode: event.timeMode,
+    durationMinutes: isWindow ? null : minutesBetween(event.startTime, event.endTime),
+    startTime: isWindow ? event.startTime : null,
+    endTime: isWindow ? event.endTime : null,
+  }
+}
+
 export function valuesFromEvent(event: CompanyEvent): EventWizardFormValues {
   const isWindow = event.timeMode === 'window'
   return {

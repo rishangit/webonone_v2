@@ -1,6 +1,14 @@
 import { nanoid } from 'nanoid'
 import { db } from '../models/db.js'
-import type { CreateProductVariantBody } from '../schemas/productVariants.schema.js'
+import type {
+  CreateProductVariantBody,
+  UpdateProductVariantBody,
+} from '../schemas/productVariants.schema.js'
+import {
+  assertValidBarcodeFormat,
+  generateProductVariantBarcode,
+  normalizeBarcodeInput,
+} from '../utils/productVariantBarcode.js'
 
 export interface ProductVariantAttributeValue {
   attributeId: string
@@ -17,6 +25,7 @@ export interface ProductVariantDto {
   productId: string
   name: string
   sku: string
+  barcode: string | null
   isDefault: boolean
   values: ProductVariantAttributeValue[]
   createdAt: string
@@ -28,6 +37,7 @@ type VariantRow = {
   product_id: string
   name: string
   sku: string
+  barcode: string | null
   is_default: boolean | number
   created_at: Date
   updated_at: Date
@@ -147,6 +157,7 @@ function rowToDto(row: VariantRow, values: ProductVariantAttributeValue[]): Prod
     productId: row.product_id,
     name: row.name,
     sku: row.sku,
+    barcode: row.barcode ?? null,
     isDefault: Boolean(row.is_default),
     values,
     createdAt: row.created_at.toISOString(),
@@ -245,13 +256,42 @@ async function resolveAttributeValueIds(
   return picks
 }
 
-async function assertUniqueSku(productId: string, sku: string): Promise<void> {
-  const existing = await db('data_product_variants')
-    .where({ product_id: productId, sku })
-    .first()
+async function assertUniqueSku(
+  productId: string,
+  sku: string,
+  excludeVariantId?: string,
+): Promise<void> {
+  let query = db('data_product_variants').where({ product_id: productId, sku })
+  if (excludeVariantId) query = query.whereNot({ id: excludeVariantId })
+  const existing = await query.first()
   if (existing) {
     throw new Error('VALIDATION: A variant with this SKU already exists for this product')
   }
+}
+
+async function assertUniqueBarcode(barcode: string, excludeVariantId?: string): Promise<void> {
+  let query = db('data_product_variants').where({ barcode })
+  if (excludeVariantId) query = query.whereNot({ id: excludeVariantId })
+  const existing = await query.first()
+  if (existing) {
+    throw new Error('VALIDATION: A variant with this barcode already exists')
+  }
+}
+
+async function resolveBarcodeForCreate(body: CreateProductVariantBody): Promise<string> {
+  const provided = normalizeBarcodeInput(body.barcode)
+  if (provided) {
+    assertValidBarcodeFormat(provided)
+    await assertUniqueBarcode(provided)
+    return provided
+  }
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = generateProductVariantBarcode()
+    const existing = await db('data_product_variants').where({ barcode: candidate }).first()
+    if (!existing) return candidate
+  }
+  throw new Error('Failed to allocate a unique barcode')
 }
 
 async function assertNoDuplicateCombination(
@@ -295,6 +335,7 @@ export async function createProductVariant(
 
   const id = nanoid()
   const now = db.fn.now(3)
+  const barcode = await resolveBarcodeForCreate(body)
 
   await db.transaction(async (trx) => {
     await trx('data_product_variants').insert({
@@ -302,6 +343,7 @@ export async function createProductVariant(
       product_id: productId,
       name: body.name,
       sku: body.sku,
+      barcode,
       is_default: body.kind === 'default',
       created_at: now,
       updated_at: now,
@@ -321,6 +363,66 @@ export async function createProductVariant(
   const created = await getById(id)
   if (!created) throw new Error('Failed to create product variant')
   return created
+}
+
+export async function updateProductVariant(
+  productId: string,
+  variantId: string,
+  body: UpdateProductVariantBody,
+): Promise<ProductVariantDto> {
+  await assertProductExists(productId)
+  const variant = await getById(variantId)
+  if (!variant || variant.productId !== productId) {
+    throw new Error('NOT_FOUND')
+  }
+
+  await assertUniqueSku(productId, body.sku, variantId)
+
+  let nextBarcode: string | null = variant.barcode
+  if (body.barcode !== undefined) {
+    const provided = normalizeBarcodeInput(body.barcode)
+    if (provided) {
+      assertValidBarcodeFormat(provided)
+      await assertUniqueBarcode(provided, variantId)
+      nextBarcode = provided
+    } else if (!variant.barcode) {
+      nextBarcode = await resolveBarcodeForCreate({
+        name: body.name,
+        sku: body.sku,
+        kind: variant.isDefault ? 'default' : 'custom',
+        attribute_value_ids: [],
+      })
+    }
+  }
+
+  const now = db.fn.now(3)
+  await db('data_product_variants')
+    .where({ id: variantId, product_id: productId })
+    .update({
+      name: body.name,
+      sku: body.sku,
+      barcode: nextBarcode,
+      updated_at: now,
+    })
+
+  const updated = await getById(variantId)
+  if (!updated) throw new Error('Failed to update product variant')
+  return updated
+}
+
+export async function getProductVariantByBarcode(barcode: string): Promise<ProductVariantDto> {
+  const trimmed = normalizeBarcodeInput(barcode)
+  if (!trimmed) {
+    throw new Error('VALIDATION: Barcode is required')
+  }
+  const row = (await db('data_product_variants').where({ barcode: trimmed }).first()) as
+    | VariantRow
+    | undefined
+  if (!row) {
+    throw new Error('NOT_FOUND')
+  }
+  const valuesMap = await loadVariantValues([row.id])
+  return rowToDto(row, valuesMap.get(row.id) ?? [])
 }
 
 export async function deleteProductVariant(

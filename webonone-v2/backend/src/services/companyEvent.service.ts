@@ -117,6 +117,12 @@ export type CompanyEventDto = {
   recurrenceUntil: string | null
   /** Dates inside the series range that do not generate sessions (skipped gaps). */
   excludedDates: string[]
+  /** Extra session dates for duration series (same service + attendee), beyond startsOn / recurrence. */
+  additionalOccurrenceDates: string[]
+  /** All session dates for Upcoming/Past tabs (includes merged appointments). */
+  sessionOccurrenceDates?: string[]
+  /** Session dates booked on the website that still need company approval. */
+  pendingOccurrenceDates?: string[]
   createdAt: string
   updatedAt: string
   /**
@@ -131,6 +137,12 @@ export type CompanyEventDto = {
    * Name and avatar only; email stays off list payloads.
    */
   tokenUsers?: EventTokenUserDto[]
+  /** Next upcoming session status for series list/cards; else latest past. */
+  listSessionStatus?: {
+    occurrenceDate: string
+    runStatus: SessionRunStatus
+    sessionIssue: SessionIssueKind | null
+  }
 }
 
 export type EventTokenUserDto = {
@@ -140,7 +152,7 @@ export type EventTokenUserDto = {
 }
 
 export type SessionTokenStatus = 'waiting' | 'serving' | 'completed'
-export type SessionRunStatus = 'scheduled' | 'started' | 'ended'
+export type SessionRunStatus = 'pending' | 'scheduled' | 'started' | 'ended'
 
 export type SessionScheduleChangeKind = 'delayed' | 'early'
 
@@ -404,6 +416,7 @@ function mapEvent(row: eventRepo.CompanyEventRow): CompanyEventDto {
     recurrence: row.recurrence,
     recurrenceUntil: row.recurrence_until ? toDateOnly(row.recurrence_until) : null,
     excludedDates: eventRepo.parseExcludedDates(row.excluded_dates),
+    additionalOccurrenceDates: eventRepo.parseAdditionalOccurrenceDates(row.additional_occurrence_dates),
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   }
@@ -622,26 +635,36 @@ async function loadService(
 
   // Linked rows store name/time on Data library only.
   if (mapped.bindingMode === 'linked' && mapped.libraryEntityId) {
-    if (!accessToken) {
-      throw serviceError('Linked service requires an authenticated Data library lookup', 400)
-    }
-    try {
-      const library = await getLibraryService(mapped.libraryEntityId, accessToken)
-      if (!library) throw serviceError('Linked library service not found', 404)
-      return {
-        id: mapped.id,
-        name: library.name,
-        timeMode: library.timeMode === 'window' ? 'window' : 'duration',
-        durationMinutes: library.durationMinutes ?? null,
-        startTime: normalizeTime(library.startTime ?? null),
-        endTime: normalizeTime(library.endTime ?? null),
+    if (accessToken) {
+      try {
+        const library = await getLibraryService(mapped.libraryEntityId, accessToken)
+        if (!library) throw serviceError('Linked library service not found', 404)
+        return {
+          id: mapped.id,
+          name: library.name,
+          timeMode: library.timeMode === 'window' ? 'window' : 'duration',
+          durationMinutes: library.durationMinutes ?? null,
+          startTime: normalizeTime(library.startTime ?? null),
+          endTime: normalizeTime(library.endTime ?? null),
+        }
+      } catch (err) {
+        if ((err as Error & { statusCode?: number }).statusCode) throw err
+        throw serviceError(
+          err instanceof Error ? err.message : 'Failed to load linked library service',
+          502,
+        )
       }
-    } catch (err) {
-      if ((err as Error & { statusCode?: number }).statusCode) throw err
-      throw serviceError(
-        err instanceof Error ? err.message : 'Failed to load linked library service',
-        502,
-      )
+    }
+    const libraryItems = await listLibraryItemsByIds('services', [mapped.libraryEntityId])
+    const library = libraryItems[0]
+    if (!library) throw serviceError('Linked library service not found', 404)
+    return {
+      id: mapped.id,
+      name: library.name,
+      timeMode: library.timeMode === 'window' ? 'window' : 'duration',
+      durationMinutes: library.durationMinutes ?? null,
+      startTime: normalizeTime(library.startTime ?? null),
+      endTime: normalizeTime(library.endTime ?? null),
     }
   }
 
@@ -800,14 +823,11 @@ function resolveAttendee(
 }
 
 async function resolveSpace(
-  timeMode: 'duration' | 'window',
+  _timeMode: 'duration' | 'window',
   companyId: string,
   spaceId: string | null | undefined,
   accessToken?: string,
 ): Promise<{ space_id: string | null; space_name: string | null }> {
-  if (timeMode === 'duration') {
-    return { space_id: null, space_name: null }
-  }
   const id = spaceId?.trim()
   if (!id) {
     return { space_id: null, space_name: null }
@@ -816,18 +836,165 @@ async function resolveSpace(
   return { space_id: space.id, space_name: space.name }
 }
 
+function timeRangesOverlapOnDay(startA: string, endA: string, startB: string, endB: string): boolean {
+  return startA < endB && startB < endA
+}
+
+export type SchedulingConflictInput = {
+  staffId: string | null
+  spaceId: string | null
+  startsOn: string
+  startTime: string
+  endTime: string
+  weekdays: number[]
+  recurrence: CompanyEventDto['recurrence']
+  recurrenceUntil: string | null
+  excludedDates?: string[]
+  ignoreEventId?: string
+}
+
+function provisionalEventDto(
+  companyId: string,
+  input: SchedulingConflictInput,
+): CompanyEventDto {
+  return {
+    id: input.ignoreEventId ?? '__proposed__',
+    companyId,
+    serviceId: '',
+    serviceName: '',
+    serviceImageUrl: null,
+    staffImageUrl: null,
+    attendeeImageUrl: null,
+    serviceGalleryImages: [],
+    spaceGalleryImages: [],
+    formTemplateId: null,
+    timeMode: 'duration',
+    staffId: input.staffId,
+    staffDisplayName: null,
+    attendeeUserId: null,
+    attendeeDisplayName: null,
+    attendeeEmail: null,
+    spaceId: input.spaceId,
+    spaceName: null,
+    startsOn: input.startsOn,
+    startTime: input.startTime,
+    endTime: input.endTime,
+    weekdays: input.weekdays,
+    recurrence: input.recurrence,
+    recurrenceUntil: input.recurrenceUntil,
+    excludedDates: input.excludedDates ?? [],
+    additionalOccurrenceDates: [],
+    createdAt: '',
+    updatedAt: '',
+  }
+}
+
+/** Reject overlapping bookings for the same staff member or space. */
+export async function assertSchedulingConflicts(
+  companyId: string,
+  input: SchedulingConflictInput,
+): Promise<void> {
+  const rangeEnd = input.recurrenceUntil ?? input.startsOn
+  const proposedOccurrences = expandOccurrences(provisionalEventDto(companyId, input), input.startsOn, rangeEnd)
+  if (proposedOccurrences.length === 0) return
+
+  const rows = await eventRepo.listEventsByCompany(companyId)
+  for (const row of rows) {
+    if (input.ignoreEventId && row.id === input.ignoreEventId) continue
+    const event = mapEventRow(row)
+    const existingOccurrences = expandOccurrences(event, input.startsOn, rangeEnd)
+    for (const proposed of proposedOccurrences) {
+      for (const existing of existingOccurrences) {
+        if (proposed.occurrenceDate !== existing.occurrenceDate) continue
+        if (
+          !timeRangesOverlapOnDay(
+            proposed.startTime,
+            proposed.endTime,
+            existing.startTime,
+            existing.endTime,
+          )
+        ) {
+          continue
+        }
+        const existingStaff = existing.staffId
+        if (input.staffId && existingStaff && input.staffId === existingStaff) {
+          throw serviceError(
+            'This time conflicts with another appointment for the same staff member',
+            409,
+          )
+        }
+        const existingSpace = existing.spaceId
+        if (input.spaceId && existingSpace && input.spaceId === existingSpace) {
+          throw serviceError('This time conflicts with another booking for the same space', 409)
+        }
+      }
+    }
+  }
+}
+
+function maxYmd(...values: string[]): string {
+  return values.reduce((max, value) => (value > max ? value : max), values[0] ?? '')
+}
+
+function mergeAdditionalOccurrences(
+  event: CompanyEventDto,
+  results: CompanyEventOccurrenceDto[],
+  fromYmd: string,
+  toYmd: string,
+  excluded: Set<string>,
+): CompanyEventOccurrenceDto[] {
+  const seen = new Set(results.map((row) => row.occurrenceDate))
+  for (const date of event.additionalOccurrenceDates ?? []) {
+    if (date < fromYmd || date > toYmd || excluded.has(date) || seen.has(date)) continue
+    results.push(toOccurrence(event, date))
+    seen.add(date)
+  }
+  results.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate))
+  return results
+}
+
+function durationSeriesEndYmd(event: CompanyEventDto, rangeToYmd: string): string {
+  const additional = event.additionalOccurrenceDates ?? []
+  const base =
+    event.recurrenceUntil ??
+    (event.recurrence === 'none' ? event.startsOn : rangeToYmd)
+  return additional.length > 0 ? maxYmd(base, ...additional) : base
+}
+
+/** Calendar / schedule range — uses reconciled session dates for duration events when available. */
+function expandEventOccurrencesForCalendarRange(
+  event: CompanyEventDto,
+  fromYmd: string,
+  toYmd: string,
+): CompanyEventOccurrenceDto[] {
+  if (event.timeMode === 'duration') {
+    const dates = event.sessionOccurrenceDates
+    if (dates && dates.length > 0) {
+      const excluded = new Set(event.excludedDates ?? [])
+      return dates
+        .filter(
+          (occurrenceDate) =>
+            occurrenceDate >= fromYmd &&
+            occurrenceDate <= toYmd &&
+            !excluded.has(occurrenceDate),
+        )
+        .map((occurrenceDate) => toOccurrence(event, occurrenceDate))
+    }
+  }
+  return expandOccurrences(event, fromYmd, toYmd)
+}
+
 export function expandOccurrences(
   event: CompanyEventDto,
   fromYmd: string,
   toYmd: string,
 ): CompanyEventOccurrenceDto[] {
   const seriesStart = event.startsOn
-  const seriesEnd =
-    event.recurrenceUntil ??
-    (event.recurrence === 'none' ? event.startsOn : toYmd)
+  const additional = event.additionalOccurrenceDates ?? []
+  const seriesEnd = durationSeriesEndYmd(event, toYmd)
   const rangeStart = seriesStart > fromYmd ? seriesStart : fromYmd
   const rangeEnd = seriesEnd < toYmd ? seriesEnd : toYmd
-  if (rangeStart > rangeEnd) return []
+  if (rangeStart > rangeEnd && additional.every((d) => d < fromYmd || d > toYmd)) return []
 
   const excluded = new Set(event.excludedDates ?? [])
 
@@ -836,15 +1003,17 @@ export function expandOccurrences(
   }
 
   if (event.recurrence === 'none') {
-    if (
-      seriesStart >= fromYmd &&
-      seriesStart <= toYmd &&
-      seriesStart <= seriesEnd &&
-      includeDate(seriesStart)
-    ) {
-      return [toOccurrence(event, seriesStart)]
-    }
-    return []
+    const dates = [...new Set([seriesStart, ...additional])].sort()
+    const results = dates
+      .filter(
+        (occurrenceDate) =>
+          occurrenceDate >= fromYmd &&
+          occurrenceDate <= toYmd &&
+          occurrenceDate <= seriesEnd &&
+          includeDate(occurrenceDate),
+      )
+      .map((occurrenceDate) => toOccurrence(event, occurrenceDate))
+    return results
   }
 
   if (event.recurrence === 'monthly_first_week') {
@@ -862,7 +1031,7 @@ export function expandOccurrences(
         results.push(toOccurrence(event, occurrence))
       }
     }
-    return results
+    return mergeAdditionalOccurrences(event, results, fromYmd, toYmd, excluded)
   }
 
   if (event.recurrence === 'monthly_by_date') {
@@ -880,7 +1049,7 @@ export function expandOccurrences(
         results.push(toOccurrence(event, occurrence))
       }
     }
-    return results
+    return mergeAdditionalOccurrences(event, results, fromYmd, toYmd, excluded)
   }
 
   // weekly / biweekly — walk days in range matching weekdays
@@ -898,7 +1067,287 @@ export function expandOccurrences(
     }
     cursor = addDaysYmd(cursor, 1)
   }
-  return results
+  return mergeAdditionalOccurrences(event, results, fromYmd, toYmd, excluded)
+}
+
+async function reconcileDurationAdditionalDates(
+  companyId: string,
+  event: CompanyEventDto,
+): Promise<CompanyEventDto> {
+  const dbDates = await eventRepo.listDistinctOccurrenceDatesForEvent(companyId, event.id)
+  const seriesOnly = expandOccurrences(
+    { ...event, additionalOccurrenceDates: [] },
+    '1970-01-01',
+    '2099-12-31',
+  ).map((row) => row.occurrenceDate)
+  const seriesSet = new Set(seriesOnly)
+  const extraFromDb = dbDates.filter((date) => !seriesSet.has(date))
+  const mergedAdditional = [...new Set([...(event.additionalOccurrenceDates ?? []), ...extraFromDb])]
+    .filter((date) => date !== event.startsOn)
+    .sort()
+  const previous = event.additionalOccurrenceDates ?? []
+  const changed =
+    mergedAdditional.length !== previous.length ||
+    mergedAdditional.some((date, index) => date !== previous[index])
+  if (changed) {
+    await eventRepo.updateEvent(companyId, event.id, {
+      additional_occurrence_dates: mergedAdditional,
+    })
+    return { ...event, additionalOccurrenceDates: mergedAdditional }
+  }
+  return { ...event, additionalOccurrenceDates: mergedAdditional }
+}
+
+async function finishEventDtoForClient(
+  companyId: string,
+  event: CompanyEventDto,
+): Promise<CompanyEventDto> {
+  let next = event
+  if (event.timeMode === 'duration') {
+    next = await reconcileDurationAdditionalDates(companyId, event)
+  }
+  const sessionOccurrenceDates = expandOccurrences(next, '1970-01-01', '2099-12-31').map(
+    (row) => row.occurrenceDate,
+  )
+  const pendingOccurrenceDates = await sessionRunRepo.listPendingOccurrenceDatesForEvent(
+    companyId,
+    next.id,
+  )
+  return { ...next, sessionOccurrenceDates, pendingOccurrenceDates }
+}
+
+async function finishDurationEventsForClient(
+  events: CompanyEventDto[],
+): Promise<CompanyEventDto[]> {
+  return Promise.all(
+    events.map((event) =>
+      event.timeMode === 'duration' ? finishEventDtoForClient(event.companyId, event) : event,
+    ),
+  )
+}
+
+function durationEventHasOccurrenceOnDate(event: CompanyEventDto, occurrenceDate: string): boolean {
+  return expandOccurrences(event, occurrenceDate, occurrenceDate).some(
+    (row) => row.occurrenceDate === occurrenceDate,
+  )
+}
+
+async function ensureOccurrenceSessionRun(
+  companyId: string,
+  event: CompanyEventDto,
+  occurrenceDate: string,
+  opts?: {
+    status?: SessionRunStatus
+    startTime?: string
+    endTime?: string
+  },
+): Promise<void> {
+  const status = opts?.status ?? 'scheduled'
+  await insertSessionRunIfMissing(companyId, event.id, occurrenceDate, status)
+  const run = await sessionRunRepo.findRunForSession(companyId, event.id, occurrenceDate)
+  if (!run) return
+  const sessionStart = opts?.startTime ?? event.startTime
+  const sessionEnd = opts?.endTime ?? event.endTime
+  const patch: {
+    status?: SessionRunStatus
+    scheduled_start_time?: string | null
+    scheduled_end_time?: string | null
+  } = {}
+  if (sessionStart !== event.startTime || sessionEnd !== event.endTime) {
+    patch.scheduled_start_time = sessionStart
+    patch.scheduled_end_time = sessionEnd
+  }
+  if (run.status !== status) {
+    patch.status = status
+  }
+  if (Object.keys(patch).length > 0) {
+    await sessionRunRepo.updateRun(run.id, patch)
+  }
+}
+
+async function insertSessionRunIfMissing(
+  companyId: string,
+  eventId: string,
+  occurrenceDate: string,
+  status: SessionRunStatus,
+): Promise<void> {
+  const existing = await sessionRunRepo.findRunForSession(companyId, eventId, occurrenceDate)
+  if (existing) return
+  try {
+    await sessionRunRepo.insertRun({
+      id: nanoid(),
+      company_id: companyId,
+      event_id: eventId,
+      occurrence_date: occurrenceDate,
+      status,
+    })
+  } catch (err) {
+    const code = (err as { code?: string }).code
+    if (code === 'ER_DUP_ENTRY') return
+    throw err
+  }
+}
+
+async function appendDurationSessionToSeries(
+  companyId: string,
+  existing: CompanyEventDto,
+  occurrenceDate: string,
+  conflict: SchedulingConflictInput,
+  options?: {
+    sessionRunStatus?: SessionRunStatus
+    sessionStartTime?: string
+    sessionEndTime?: string
+  },
+): Promise<CompanyEventDto> {
+  if (durationEventHasOccurrenceOnDate(existing, occurrenceDate)) {
+    throw serviceError('This date is already booked for this attendee', 409)
+  }
+  await assertSchedulingConflicts(companyId, { ...conflict, ignoreEventId: existing.id })
+  if (existing.staffId) {
+    await assertStaffNotOnLeaveForDates(companyId, existing.staffId, [occurrenceDate])
+  }
+  await assertServiceDayHasNoStaffLeaveIssue(companyId, existing.serviceId, occurrenceDate)
+
+  const additional = [...new Set([...(existing.additionalOccurrenceDates ?? []), occurrenceDate])]
+    .filter((date) => date !== existing.startsOn)
+    .sort()
+
+  const updated = await eventRepo.updateEvent(companyId, existing.id, {
+    additional_occurrence_dates: additional,
+  })
+  if (!updated) throw serviceError('Event not found', 404)
+
+  if (options?.sessionRunStatus === 'pending') {
+    await insertSessionRunIfMissing(companyId, existing.id, occurrenceDate, 'pending')
+  } else {
+    await ensureOccurrenceSessionRun(companyId, existing, occurrenceDate, {
+      status: 'scheduled',
+      startTime: options?.sessionStartTime ?? conflict.startTime,
+      endTime: options?.sessionEndTime ?? conflict.endTime,
+    })
+  }
+
+  const refreshed = await getCompanyEvent(companyId, existing.id)
+  const service = await loadService(companyId, existing.serviceId)
+  if (service.durationMinutes) {
+    notifyAppointmentBooked({
+      companyId,
+      event: refreshed,
+      durationMinutes: service.durationMinutes,
+    })
+    void notifyAppointmentBookedInApp({
+      companyId,
+      eventId: refreshed.id,
+      serviceName: refreshed.serviceName,
+      staffId: refreshed.staffId,
+      attendeeDisplayName: refreshed.attendeeDisplayName,
+    }).catch((err) => {
+      console.error('[companyEvent] in-app appointment booked notify failed:', err)
+    })
+  }
+  return refreshed
+}
+
+/** Merge duplicate duration rows (same service + attendee) so reads/writes use one canonical event. */
+async function resolveConsolidatedDurationEventId(
+  companyId: string,
+  eventId: string,
+): Promise<string> {
+  const allRows = await eventRepo.listEventsByCompany(companyId)
+  const target = allRows.find((row) => row.id === eventId)
+  if (!target || target.time_mode !== 'duration' || !target.attendee_user_id) {
+    return eventId
+  }
+  const siblings = allRows.filter(
+    (row) =>
+      row.time_mode === 'duration' &&
+      row.attendee_user_id === target.attendee_user_id &&
+      row.service_id === target.service_id,
+  )
+  if (siblings.length <= 1) return eventId
+
+  await consolidateDuplicateDurationEvents(companyId, allRows)
+
+  const afterRows = await eventRepo.listEventsByCompany(companyId)
+  const survivors = afterRows.filter(
+    (row) =>
+      row.time_mode === 'duration' &&
+      row.attendee_user_id === target.attendee_user_id &&
+      row.service_id === target.service_id,
+  )
+  survivors.sort((a, b) => {
+    const byStart = toDateOnly(a.starts_on).localeCompare(toDateOnly(b.starts_on))
+    if (byStart !== 0) return byStart
+    return a.created_at.getTime() - b.created_at.getTime()
+  })
+  return survivors[0]?.id ?? eventId
+}
+
+async function consolidateDuplicateDurationEvents(
+  companyId: string,
+  rows: eventRepo.CompanyEventRow[],
+): Promise<eventRepo.CompanyEventRow[]> {
+  const durationRows = rows.filter((row) => row.time_mode === 'duration' && row.attendee_user_id)
+  const otherRows = rows.filter((row) => row.time_mode !== 'duration' || !row.attendee_user_id)
+  const groups = new Map<string, eventRepo.CompanyEventRow[]>()
+
+  for (const row of durationRows) {
+    const key = `${row.service_id}|${row.attendee_user_id}`
+    const bucket = groups.get(key) ?? []
+    bucket.push(row)
+    groups.set(key, bucket)
+  }
+
+  const merged: eventRepo.CompanyEventRow[] = [...otherRows]
+  for (const group of groups.values()) {
+    if (group.length <= 1) {
+      merged.push(group[0]!)
+      continue
+    }
+    group.sort((a, b) => {
+      const byStart = toDateOnly(a.starts_on).localeCompare(toDateOnly(b.starts_on))
+      if (byStart !== 0) return byStart
+      return a.created_at.getTime() - b.created_at.getTime()
+    })
+    const primary = group[0]!
+    const primaryDto = mapEvent(primary)
+    let additional = eventRepo.parseAdditionalOccurrenceDates(primary.additional_occurrence_dates)
+    const knownDates = new Set(
+      expandOccurrences(primaryDto, '1970-01-01', '2099-12-31').map((item) => item.occurrenceDate),
+    )
+
+    for (const sibling of group.slice(1)) {
+      const siblingDto = mapEvent(sibling)
+      for (const occurrence of expandOccurrences(siblingDto, '1970-01-01', '2099-12-31')) {
+        const date = occurrence.occurrenceDate
+        if (knownDates.has(date)) continue
+        knownDates.add(date)
+        if (date !== primaryDto.startsOn) additional.push(date)
+      }
+      await eventRepo.reassignSessionChildren(companyId, sibling.id, primary.id)
+      await eventRepo.deleteEvent(companyId, sibling.id)
+    }
+
+    additional = [...new Set(additional)].sort()
+    if (additional.length > 0) {
+      await eventRepo.updateEvent(companyId, primary.id, {
+        additional_occurrence_dates: additional,
+      })
+      primary.additional_occurrence_dates = JSON.stringify(additional)
+    }
+    if (primary.time_mode === 'duration') {
+      const dto = mapEvent(primary)
+      const reconciled = await reconcileDurationAdditionalDates(companyId, dto)
+      primary.additional_occurrence_dates = JSON.stringify(reconciled.additionalOccurrenceDates)
+    }
+    merged.push(primary)
+  }
+
+  return merged.sort((a, b) => {
+    const byStart = toDateOnly(b.starts_on).localeCompare(toDateOnly(a.starts_on))
+    if (byStart !== 0) return byStart
+    return String(a.start_time).localeCompare(String(b.start_time))
+  })
 }
 
 function toOccurrence(event: CompanyEventDto, occurrenceDate: string): CompanyEventOccurrenceDto {
@@ -1174,6 +1623,63 @@ function memberCanSeeOccurrence(
   return item.effectiveStaffId === access.staffId
 }
 
+function seriesEndYmd(event: CompanyEventDto, openEndedFallback: string): string {
+  const base =
+    event.recurrenceUntil ?? (event.recurrence === 'none' ? event.startsOn : openEndedFallback)
+  const additional = event.additionalOccurrenceDates ?? []
+  return additional.length > 0 ? maxYmd(base, ...additional) : base
+}
+
+function pickListStatusOccurrence(
+  event: CompanyEventDto,
+  today: string,
+): CompanyEventOccurrenceDto | null {
+  const now = new Date()
+  const horizon = addDaysYmd(today, 365)
+  const seriesEnd = seriesEndYmd(event, horizon)
+  const all = expandOccurrences(event, event.startsOn, seriesEnd)
+  const upcomingOrInProgress = all.filter((occurrence) => new Date(occurrence.end) > now)
+  if (upcomingOrInProgress.length > 0) return upcomingOrInProgress[0]!
+  return all[all.length - 1] ?? null
+}
+
+async function attachSeriesListSessionStatus(
+  events: CompanyEventDto[],
+): Promise<CompanyEventDto[]> {
+  if (events.length === 0) return events
+  const today = toDateOnly(new Date())
+  const candidates: CompanyEventOccurrenceDto[] = []
+  for (const event of events) {
+    const occurrence = pickListStatusOccurrence(event, today)
+    if (occurrence) candidates.push(occurrence)
+  }
+  if (candidates.length === 0) return events
+
+  const minDate = candidates.reduce(
+    (min, item) => (item.occurrenceDate < min ? item.occurrenceDate : min),
+    candidates[0]!.occurrenceDate,
+  )
+  const maxDate = candidates.reduce(
+    (max, item) => (item.occurrenceDate > max ? item.occurrenceDate : max),
+    candidates[0]!.occurrenceDate,
+  )
+  const decorated = await attachOccurrenceRunStatuses(candidates, minDate, maxDate)
+  const byEventId = new Map(decorated.map((item) => [item.id, item]))
+
+  return events.map((event) => {
+    const occurrence = byEventId.get(event.id)
+    if (!occurrence) return event
+    return {
+      ...event,
+      listSessionStatus: {
+        occurrenceDate: occurrence.occurrenceDate,
+        runStatus: occurrence.runStatus,
+        sessionIssue: occurrence.sessionIssue ?? null,
+      },
+    }
+  })
+}
+
 export async function listCompanyEvents(
   companyId: string,
   opts: {
@@ -1191,10 +1697,11 @@ export async function listCompanyEvents(
   pageSize: number
   mode: 'series' | 'occurrences'
 }> {
-  const rows =
+  const rawRows =
     opts.viewer.role === 'member'
       ? await eventRepo.listEventsForMember(companyId, opts.viewer.userId)
       : await eventRepo.listEventsByCompany(companyId)
+  const rows = await consolidateDuplicateDurationEvents(companyId, rawRows)
   let series = await enrichEventsWithServiceImages(companyId, rows.map(mapEvent))
 
   const q = opts.q?.trim().toLowerCase()
@@ -1209,7 +1716,10 @@ export async function listCompanyEvents(
   }
 
   if (opts.from && opts.to) {
-    const occurrences = series.flatMap((e) => expandOccurrences(e, opts.from!, opts.to!))
+    const seriesReady = await finishDurationEventsForClient(series)
+    const occurrences = seriesReady.flatMap((e) =>
+      expandEventOccurrencesForCalendarRange(e, opts.from!, opts.to!),
+    )
     occurrences.sort((a, b) => a.start.localeCompare(b.start))
     const withStatus = await attachOccurrenceRunStatuses(occurrences, opts.from, opts.to)
     let visible =
@@ -1238,8 +1748,10 @@ export async function listCompanyEvents(
   const pageSize = opts.pageSize ?? 20
   const start = (page - 1) * pageSize
   const pageItems = series.slice(start, start + pageSize)
+  const withTokens = await attachWindowTokenUsers(pageItems)
+  const withSessionDates = await finishDurationEventsForClient(withTokens)
   return {
-    items: await attachWindowTokenUsers(pageItems),
+    items: await attachSeriesListSessionStatus(withSessionDates),
     total: series.length,
     page,
     pageSize,
@@ -1312,7 +1824,22 @@ export async function listMyBookedEvents(
   pageSize: number
   mode: 'series' | 'occurrences'
 }> {
-  const rows = await eventRepo.listEventsForUserBookings(userId)
+  const rawRows = await eventRepo.listEventsForUserBookings(userId)
+  const byCompany = new Map<string, eventRepo.CompanyEventRow[]>()
+  for (const row of rawRows) {
+    const bucket = byCompany.get(row.company_id) ?? []
+    bucket.push(row)
+    byCompany.set(row.company_id, bucket)
+  }
+  const rows: eventRepo.CompanyEventRow[] = []
+  for (const [companyId, companyRows] of byCompany) {
+    rows.push(...(await consolidateDuplicateDurationEvents(companyId, companyRows)))
+  }
+  rows.sort((a, b) => {
+    const byStart = toDateOnly(b.starts_on).localeCompare(toDateOnly(a.starts_on))
+    if (byStart !== 0) return byStart
+    return String(a.start_time).localeCompare(String(b.start_time))
+  })
   let series = await enrichEventsAcrossCompanies(rows.map(mapEvent))
 
   const q = opts.q?.trim().toLowerCase()
@@ -1327,10 +1854,11 @@ export async function listMyBookedEvents(
   }
 
   if (opts.from && opts.to) {
+    const seriesReady = await finishDurationEventsForClient(series)
     const occurrences: CompanyEventOccurrenceDto[] = []
     const tokenDatesByEventId = new Map<string, Set<string>>()
-    for (const event of series) {
-      const expanded = expandOccurrences(event, opts.from, opts.to)
+    for (const event of seriesReady) {
+      const expanded = expandEventOccurrencesForCalendarRange(event, opts.from, opts.to)
       if (event.attendeeUserId === userId) {
         occurrences.push(...expanded)
         continue
@@ -1363,8 +1891,10 @@ export async function listMyBookedEvents(
   const pageSize = opts.pageSize ?? 20
   const start = (page - 1) * pageSize
   const pageItems = series.slice(start, start + pageSize)
+  const withSessionDates = await finishDurationEventsForClient(pageItems)
+  const withTokens = await attachWindowTokenUsers(withSessionDates, userId)
   return {
-    items: await attachWindowTokenUsers(pageItems, userId),
+    items: await attachSeriesListSessionStatus(withTokens),
     total: series.length,
     page,
     pageSize,
@@ -1378,7 +1908,7 @@ export async function getMyBookedEvent(userId: string, eventId: string): Promise
   const allowed = await eventRepo.userCanAccessBookedEvent(userId, row)
   if (!allowed) throw serviceError('Event not found', 404)
   const [enriched] = await enrichEventsWithServiceImages(row.company_id, [mapEvent(row)])
-  const event = enriched!
+  let event = await finishEventDtoForClient(row.company_id, enriched!)
   if (event.timeMode !== 'window') {
     return event
   }
@@ -1448,22 +1978,26 @@ export async function getCompanyEvent(
   eventId: string,
   viewer?: EventViewer,
 ): Promise<CompanyEventDto> {
-  const row = await eventRepo.findEventById(companyId, eventId)
+  const resolvedId = await resolveConsolidatedDurationEventId(companyId, eventId)
+  const row = await eventRepo.findEventById(companyId, resolvedId)
   if (!row) throw serviceError('Event not found', 404)
   if (viewer?.role === 'member') {
     const allowed = await eventRepo.memberCanAccessEvent(companyId, viewer.userId, row)
     if (!allowed) throw serviceError('Event not found', 404)
   }
   const [enriched] = await enrichEventsWithServiceImages(companyId, [mapEvent(row)])
-  if (viewer?.role !== 'member') return enriched!
-  return {
-    ...enriched!,
-    viewerIsAssignedStaff: await eventRepo.memberIsAssignedStaff(
-      companyId,
-      viewer.userId,
-      row,
-    ),
-  }
+  const base =
+    viewer?.role === 'member'
+      ? {
+          ...enriched!,
+          viewerIsAssignedStaff: await eventRepo.memberIsAssignedStaff(
+            companyId,
+            viewer.userId,
+            row,
+          ),
+        }
+      : enriched!
+  return finishEventDtoForClient(companyId, base)
 }
 
 function normalizeEventSchedule(
@@ -1556,7 +2090,7 @@ export function mergeExcludedDatesForExpand(opts: {
 export async function createCompanyEvent(
   companyId: string,
   body: CreateCompanyEventBody,
-  options?: { accessToken?: string },
+  options?: { accessToken?: string; sessionRunStatus?: SessionRunStatus },
 ): Promise<CompanyEventDto> {
   const service = await loadService(companyId, body.service_id, options?.accessToken)
   const resolvedStaff = await resolveEventStaff(companyId, body.staff_id)
@@ -1590,6 +2124,40 @@ export async function createCompanyEvent(
     options?.accessToken,
   )
 
+  const conflictInput: SchedulingConflictInput = {
+    staffId: resolvedStaff.staffId,
+    spaceId: space.space_id,
+    startsOn: body.starts_on,
+    startTime: times.startTime,
+    endTime: times.endTime,
+    weekdays: schedule.weekdays,
+    recurrence: schedule.recurrence,
+    recurrenceUntil: schedule.recurrenceUntil,
+  }
+
+  if (service.timeMode === 'duration' && attendee.attendee_user_id) {
+    const existingRow = await eventRepo.findDurationEventForMerge(
+      companyId,
+      service.id,
+      attendee.attendee_user_id,
+    )
+    if (existingRow) {
+      return appendDurationSessionToSeries(
+        companyId,
+        mapEvent(existingRow),
+        body.starts_on,
+        conflictInput,
+        {
+          sessionRunStatus: options?.sessionRunStatus,
+          sessionStartTime: times.startTime,
+          sessionEndTime: times.endTime,
+        },
+      )
+    }
+  }
+
+  await assertSchedulingConflicts(companyId, conflictInput)
+
   const id = nanoid()
   await eventRepo.insertEvent({
     id,
@@ -1606,10 +2174,21 @@ export async function createCompanyEvent(
     end_time: times.endTime,
     weekdays: schedule.weekdays,
     excluded_dates: [],
+    additional_occurrence_dates: [],
     recurrence: schedule.recurrence,
     recurrence_until: schedule.recurrenceUntil,
   })
   const created = await getCompanyEvent(companyId, id)
+  if (created.timeMode === 'duration') {
+    if (options?.sessionRunStatus === 'pending') {
+      await insertSessionRunIfMissing(companyId, id, body.starts_on, 'pending')
+    } else {
+      await ensureOccurrenceSessionRun(companyId, created, body.starts_on, {
+        startTime: times.startTime,
+        endTime: times.endTime,
+      })
+    }
+  }
   if (created.timeMode === 'duration' && service.durationMinutes) {
     notifyAppointmentBooked({
       companyId,
@@ -2447,6 +3026,13 @@ export async function startSession(
     throw serviceError('This session has already ended', 409)
   }
 
+  if (run.status === 'pending') {
+    throw serviceError(
+      'This appointment is pending company approval. Confirm the session before starting.',
+      409,
+    )
+  }
+
   if (run.status === 'started') {
     return buildSessionDetail(companyId, eventId, occurrenceDate)
   }
@@ -2588,6 +3174,140 @@ export async function callPreviousSessionToken(
   await sessionRunRepo.updateRun(run.id, { current_token_id: lastCompleted.id })
 
   return buildSessionDetail(companyId, eventId, occurrenceDate)
+}
+
+async function confirmPendingSessionRun(
+  companyId: string,
+  event: CompanyEventDto,
+  occurrenceDate: string,
+): Promise<void> {
+  await assertSessionIsBookable(companyId, event, occurrenceDate)
+
+  const run = await sessionRunRepo.findRunForSession(companyId, event.id, occurrenceDate)
+  if (!run || run.status !== 'pending') {
+    throw serviceError('Only pending appointments can be confirmed', 409)
+  }
+
+  await assertSchedulingConflicts(companyId, {
+    ignoreEventId: event.id,
+    staffId: event.staffId,
+    spaceId: event.spaceId,
+    startsOn: occurrenceDate,
+    startTime: event.startTime,
+    endTime: event.endTime,
+    weekdays: event.weekdays,
+    recurrence: event.recurrence,
+    recurrenceUntil: event.recurrenceUntil ?? occurrenceDate,
+  })
+
+  await sessionRunRepo.updateRun(run.id, { status: 'scheduled' })
+  await ensureDurationAttendeeToken(companyId, event, occurrenceDate)
+}
+
+export async function confirmSessionSchedule(
+  companyId: string,
+  eventId: string,
+  occurrenceDate: string,
+  actor: { userId: string; role: PlatformRole },
+): Promise<SessionDetailDto> {
+  const event = await assertValidSessionOccurrence(companyId, eventId, occurrenceDate, {
+    userId: actor.userId,
+    role: actor.role,
+  })
+  await assertCanChangeSession(companyId, actor.userId, actor.role, event, occurrenceDate)
+  await confirmPendingSessionRun(companyId, event, occurrenceDate)
+
+  return buildSessionDetail(companyId, eventId, occurrenceDate, event)
+}
+
+export async function addDurationEventSession(
+  companyId: string,
+  eventId: string,
+  body: {
+    starts_on: string
+    start_time: string
+    recurrence?: CompanyEventDto['recurrence']
+    recurrence_until?: string
+  },
+): Promise<CompanyEventDto> {
+  const resolvedId = await resolveConsolidatedDurationEventId(companyId, eventId)
+  const event = await getCompanyEvent(companyId, resolvedId)
+  if (event.timeMode !== 'duration') {
+    throw serviceError('Only duration events support adding sessions from the calendar', 400)
+  }
+  if (!event.attendeeUserId) {
+    throw serviceError('Assign an attendee before adding sessions', 400)
+  }
+
+  const service = await loadService(companyId, event.serviceId)
+  const times = resolveTimes(service, body.start_time)
+  const recurrence = body.recurrence ?? 'none'
+  const recurrenceUntil =
+    recurrence === 'none' ? body.starts_on : body.recurrence_until ?? body.starts_on
+  const sessionWeekday = weekdayOfYmd(body.starts_on)
+
+  const rangeProbe: CompanyEventDto = {
+    ...event,
+    startsOn: body.starts_on,
+    startTime: times.startTime,
+    endTime: times.endTime,
+    recurrence,
+    recurrenceUntil,
+    weekdays: [sessionWeekday],
+  }
+  const proposedDates = expandOccurrences(rangeProbe, body.starts_on, recurrenceUntil).map(
+    (row) => row.occurrenceDate,
+  )
+  const existingDates = new Set(
+    expandOccurrences(event, '1970-01-01', '2099-12-31').map((row) => row.occurrenceDate),
+  )
+  const newDates = proposedDates.filter((date) => !existingDates.has(date))
+  if (newDates.length === 0) {
+    throw serviceError('All dates in this range already have sessions', 409)
+  }
+
+  let current = event
+  for (const occurrenceDate of newDates) {
+    const conflictInput: SchedulingConflictInput = {
+      staffId: current.staffId,
+      spaceId: current.spaceId,
+      startsOn: occurrenceDate,
+      startTime: times.startTime,
+      endTime: times.endTime,
+      weekdays: [sessionWeekday],
+      recurrence,
+      recurrenceUntil,
+    }
+    current = await appendDurationSessionToSeries(companyId, current, occurrenceDate, conflictInput, {
+      sessionStartTime: times.startTime,
+      sessionEndTime: times.endTime,
+    })
+  }
+
+  return getCompanyEvent(companyId, resolvedId)
+}
+
+export async function confirmEventPendingAppointments(
+  companyId: string,
+  eventId: string,
+  actor: { userId: string; role: PlatformRole },
+): Promise<CompanyEventDto> {
+  const event = await getCompanyEvent(companyId, eventId, {
+    userId: actor.userId,
+    role: actor.role,
+  })
+  await assertCanChangeSession(companyId, actor.userId, actor.role, event)
+
+  const pendingDates = await sessionRunRepo.listPendingOccurrenceDatesForEvent(companyId, eventId)
+  if (pendingDates.length === 0) {
+    throw serviceError('No pending website appointments for this event', 409)
+  }
+
+  for (const occurrenceDate of pendingDates) {
+    await confirmPendingSessionRun(companyId, event, occurrenceDate)
+  }
+
+  return getCompanyEvent(companyId, eventId, { userId: actor.userId, role: actor.role })
 }
 
 export async function endSession(

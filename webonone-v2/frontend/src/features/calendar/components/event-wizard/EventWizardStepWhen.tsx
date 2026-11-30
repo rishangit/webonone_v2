@@ -21,13 +21,25 @@ import { DAY_LABELS } from '@/features/staff/schemas/staffSchemas'
 
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const
 
-type EventWizardStepWhenProps = {
+export type DurationWhenFieldsProps = {
   service: EventServiceOption
   startsOn: string
   startTime: string
-  weekdays: number[]
   recurrence: EventRecurrence
   recurrenceUntil: string
+  onChange: (patch: {
+    startsOn?: string
+    startTime?: string
+    recurrence?: EventRecurrence
+    recurrenceUntil?: string
+  }) => void
+  errors: Record<string, string>
+  /** Prefix for input ids (event wizard vs add-session dialog). */
+  fieldIdPrefix?: string
+}
+
+type EventWizardStepWhenProps = Omit<DurationWhenFieldsProps, 'onChange'> & {
+  weekdays: number[]
   onChange: (patch: {
     startsOn?: string
     startTime?: string
@@ -35,7 +47,6 @@ type EventWizardStepWhenProps = {
     recurrence?: EventRecurrence
     recurrenceUntil?: string
   }) => void
-  errors: Record<string, string>
 }
 
 function toDate(ymd: string): Date | undefined {
@@ -65,7 +76,8 @@ function ordinal(n: number): string {
   }
 }
 
-function DurationWhenStep({
+/** Duration “When” fields — date, start time, optional repeat (Add event step 3 & Add session). */
+export function DurationWhenFields({
   service,
   startsOn,
   startTime,
@@ -73,9 +85,11 @@ function DurationWhenStep({
   recurrenceUntil,
   onChange,
   errors,
-}: EventWizardStepWhenProps) {
+  fieldIdPrefix = 'event',
+}: DurationWhenFieldsProps) {
   const repeating = recurrence !== 'none'
   const dayOfMonth = startsOn ? dayOfMonthOfYmd(startsOn) : null
+  const id = (name: string) => `${fieldIdPrefix}-${name}`
 
   function setRepeat(enabled: boolean) {
     if (!enabled) {
@@ -97,9 +111,9 @@ function DurationWhenStep({
 
   return (
     <div className="space-y-4">
-      <FormField label="Date" htmlFor="event-starts-on" required error={errors.startsOn}>
+      <FormField label="Date" htmlFor={id('starts-on')} required error={errors.startsOn}>
         <DatePicker
-          id="event-starts-on"
+          id={id('starts-on')}
           value={toDate(startsOn)}
           onChange={(date) => {
             const ymd = date ? toYmd(date) : ''
@@ -113,9 +127,9 @@ function DurationWhenStep({
         />
       </FormField>
 
-      <FormField label="Start time" htmlFor="event-start-time" required error={errors.startTime}>
+      <FormField label="Start time" htmlFor={id('start-time')} required error={errors.startTime}>
         <Input
-          id="event-start-time"
+          id={id('start-time')}
           type="time"
           value={startTime}
           onChange={(e) => onChange({ startTime: e.target.value })}
@@ -127,9 +141,9 @@ function DurationWhenStep({
         ) : null}
       </FormField>
 
-      <label htmlFor="event-repeat" className="flex cursor-pointer items-center gap-3">
+      <label htmlFor={id('repeat')} className="flex cursor-pointer items-center gap-3">
         <Checkbox
-          id="event-repeat"
+          id={id('repeat')}
           checked={repeating}
           onCheckedChange={(value) => setRepeat(value === true)}
         />
@@ -138,12 +152,12 @@ function DurationWhenStep({
 
       {repeating ? (
         <div className="space-y-4 rounded-md border border-border p-3">
-          <FormField label="Frequency" htmlFor="event-frequency" required error={errors.recurrence}>
+          <FormField label="Frequency" htmlFor={id('frequency')} required error={errors.recurrence}>
             <Select
               value={recurrence}
               onValueChange={(value) => setFrequency(value as DurationRepeatFrequency)}
             >
-              <SelectTrigger id="event-frequency" className="w-full">
+              <SelectTrigger id={id('frequency')} className="w-full">
                 <SelectValue placeholder="Select frequency" />
               </SelectTrigger>
               <SelectContent>
@@ -161,12 +175,12 @@ function DurationWhenStep({
 
           <FormField
             label="Until"
-            htmlFor="event-recurrence-until"
+            htmlFor={id('recurrence-until')}
             required
             error={errors.recurrenceUntil}
           >
             <DatePicker
-              id="event-recurrence-until"
+              id={id('recurrence-until')}
               value={toDate(recurrenceUntil)}
               onChange={(date) => onChange({ recurrenceUntil: date ? toYmd(date) : '' })}
               withIcon
@@ -268,7 +282,7 @@ function WindowWhenStep({
 
 export function EventWizardStepWhen(props: EventWizardStepWhenProps) {
   if (props.service.timeMode === 'duration') {
-    return <DurationWhenStep {...props} />
+    return <DurationWhenFields {...props} fieldIdPrefix="event" />
   }
   return <WindowWhenStep {...props} />
 }

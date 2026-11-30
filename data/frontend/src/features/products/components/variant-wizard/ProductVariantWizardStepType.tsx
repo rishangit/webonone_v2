@@ -14,6 +14,8 @@ type ProductVariantWizardStepTypeProps = {
   fieldErrors: Record<string, string>
   isSubmitting: boolean
   onChange: (patch: Partial<ProductVariantWizardFormValues>) => void
+  /** Edit mode — attribute combination cannot change. */
+  readOnly?: boolean
 }
 
 export function ProductVariantWizardStepType({
@@ -23,25 +25,30 @@ export function ProductVariantWizardStepType({
   fieldErrors,
   isSubmitting,
   onChange,
+  readOnly = false,
 }: ProductVariantWizardStepTypeProps) {
   const { t } = useTranslation('products')
   const multi = multiValueAttributes(attributes)
+  const disabled = isSubmitting || readOnly
 
   return (
     <div className="space-y-6">
-      <fieldset className="space-y-3" disabled={isSubmitting}>
+      {readOnly ? (
+        <p className="text-sm text-muted-foreground">{t('variant.editTypeReadOnly')}</p>
+      ) : null}
+      <fieldset className="space-y-3" disabled={disabled}>
         <legend className="text-sm font-medium text-foreground">{t('variant.typeLegend')}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <button
             type="button"
-            disabled={hasDefaultVariant || isSubmitting}
+            disabled={hasDefaultVariant || disabled}
             aria-pressed={values.kind === 'default'}
             className={cn(
               'rounded-lg border p-4 text-left transition-colors',
               values.kind === 'default'
                 ? 'border-primary bg-primary/5'
                 : 'border-[hsl(var(--glass-border))] bg-[hsl(var(--glass-bg))]',
-              (hasDefaultVariant || isSubmitting) && 'cursor-not-allowed opacity-60',
+              (hasDefaultVariant || disabled) && 'cursor-not-allowed opacity-60',
             )}
             onClick={() => onChange({ kind: 'default' })}
           >
@@ -58,7 +65,7 @@ export function ProductVariantWizardStepType({
 
           <button
             type="button"
-            disabled={isSubmitting}
+            disabled={disabled}
             aria-pressed={values.kind === 'custom'}
             className={cn(
               'rounded-lg border p-4 text-left transition-colors',
@@ -107,7 +114,7 @@ export function ProductVariantWizardStepType({
                         },
                       })
                     }
-                    disabled={isSubmitting}
+                    disabled={disabled}
                   >
                     <SelectTrigger id={`variant-attr-${attr.attributeId}`} className="w-full">
                       <SelectValue placeholder={t('variant.selectValue')} />

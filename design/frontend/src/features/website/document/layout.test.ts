@@ -10,6 +10,9 @@ import {
   writeContainerHeight,
   pinchToRect,
   pointerToRect,
+  layoutRowFromTop,
+  layoutRowSpanFromHeight,
+  rectFromGridCells,
   ROW_HEIGHT,
   snapRowSpan,
   snapToRow,
@@ -72,6 +75,17 @@ describe('row grid snap', () => {
     assert.equal(snapRowSpan(10, 1), ROW_HEIGHT)
     assert.equal(snapRowSpan(80, 3), 80)
     assert.equal(snapRowSpan(96, 3), 96)
+  })
+
+  it('layout row helpers round-trip grid coordinates', () => {
+    assert.equal(layoutRowFromTop(0), 1)
+    assert.equal(layoutRowFromTop(16), 3)
+    assert.equal(layoutRowSpanFromHeight(160, 3), 20)
+    const rect = rectFromGridCells({ col: 2, row: 3, colSpan: 4, rowSpan: 10 }, CONTENT_BLOCK_LAYOUT_LIMITS)
+    assert.equal(rect.col, 2)
+    assert.equal(rect.colSpan, 4)
+    assert.equal(rect.top, 16)
+    assert.equal(rect.height, 80)
   })
 
   it('clampRect snaps top and height to row multiples', () => {

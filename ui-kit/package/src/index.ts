@@ -375,6 +375,15 @@ export { PageHeader } from './layouts/PageHeader'
 export type { PageHeaderProps } from './layouts/PageHeader'
 export { FeaturePage } from './layouts/FeaturePage'
 export type { FeaturePageProps } from './layouts/FeaturePage'
+export {
+  DetailsPageGrid,
+  DetailsPageColumn,
+  detailsPageGridClassName,
+  detailsPageMainColumnClassName,
+  detailsPageSideColumnClassName,
+  detailsPageColumnClassName,
+} from './layouts/DetailsPageLayout'
+export type { DetailsPageGridProps, DetailsPageColumnProps } from './layouts/DetailsPageLayout'
 export { ListPageBody } from './layouts/ListPageBody'
 export type { ListPageBodyProps } from './layouts/ListPageBody'
 export { ToastProvider } from './hooks/ToastProvider'
@@ -389,6 +398,13 @@ export type {
   RemainingTimeState,
 } from './components/RemainingTime'
 export { formatRemainingDuration } from './lib/formatRemainingDuration'
+export { generateVariantBarcodeSeed } from './lib/barcode'
+export { useBrowserPrint } from './hooks/useBrowserPrint'
+export { PrintToolbar, PrintableSheet, printHiddenClassName } from './components/PrintChrome'
+export { BarcodeImage } from './components/BarcodeImage'
+export type { BarcodeImageProps } from './components/BarcodeImage'
+export { ProductBarcodeLabel } from './components/ProductBarcodeLabel'
+export type { ProductBarcodeLabelProps } from './components/ProductBarcodeLabel'
 export { cn } from './lib/utils'
 export {
   shapeCardShellClassName,

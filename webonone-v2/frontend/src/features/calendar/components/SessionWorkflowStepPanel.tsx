@@ -446,8 +446,8 @@ export function SessionWorkflowStepPanel({
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-6 lg:col-span-2">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">
         {showQueue && queue ? (
           <SessionCurrentlyServingCard
             token={currentToken}

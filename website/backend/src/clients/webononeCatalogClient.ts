@@ -683,4 +683,43 @@ export async function bookSessionToken(
 
 }
 
+export type DurationAppointmentItem = {
+  id: string
+  startsOn: string
+  startTime: string
+  endTime: string
+  recurrence: string
+  recurrenceUntil: string | null
+  staffId: string | null
+  spaceId: string | null
+}
+
+/** Forward user JWT to WebOnOne public duration appointment booking. */
+export async function bookDurationAppointment(
+  serviceId: string,
+  accessToken: string,
+  body: {
+    starts_on: string
+    start_time: string
+    recurrence: string
+    recurrence_until: string
+    staff_id?: string
+  },
+): Promise<DurationAppointmentItem> {
+  const url = `${apiBase()}/api/v1/public/catalog/services/${encodeURIComponent(serviceId)}/appointments`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: requireBearer(accessToken),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const message = await parseErrorMessage(res, `Book appointment failed (${res.status})`)
+    throw Object.assign(new Error(message), { statusCode: mapUpstreamStatus(res.status) })
+  }
+  return (await res.json()) as DurationAppointmentItem
+}
+
 

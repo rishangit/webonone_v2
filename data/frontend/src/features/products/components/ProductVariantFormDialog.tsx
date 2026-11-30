@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, Save } from 'lucide-react'
@@ -18,6 +18,7 @@ import {
 } from '@webonone/ui-kit'
 import { isAllowedParentOrigin } from '@/features/auth/utils/identityConfig'
 import { ProductWizardProgress } from '@/features/products/components/product-wizard/ProductWizardProgress'
+import { BarcodeScanDialog } from '@/features/products/components/BarcodeScanDialog'
 import { ProductVariantWizardStepIdentity } from '@/features/products/components/variant-wizard/ProductVariantWizardStepIdentity'
 import { ProductVariantWizardStepSummary } from '@/features/products/components/variant-wizard/ProductVariantWizardStepSummary'
 import { ProductVariantWizardStepType } from '@/features/products/components/variant-wizard/ProductVariantWizardStepType'
@@ -28,7 +29,9 @@ import {
   productVariantWizardStep1Schema,
   productVariantWizardStep2Schema,
   suggestVariantName,
+  productVariantToWizardValues,
   toCreateProductVariantPayload,
+  toUpdateProductVariantPayload,
   type ProductVariantWizardFormValues,
   type ProductVariantWizardStep,
 } from '@/features/products/schemas/productVariantSchemas'
@@ -50,6 +53,8 @@ export interface ProductVariantFormDialogProps {
   hasDefaultVariant: boolean
   /** Used to block creating the same attribute-value combination twice. */
   existingVariants?: ProductVariant[]
+  variantId?: string
+  initialStep?: ProductVariantWizardStep
   onOpenChange: (open: boolean) => void
   onSaved: (item: ProductVariant) => void
   chrome?: 'dialog' | 'embed-page'
@@ -82,6 +87,8 @@ export function ProductVariantFormDialog({
   attributes,
   hasDefaultVariant,
   existingVariants = [],
+  variantId,
+  initialStep = 1,
   onOpenChange,
   onSaved,
   chrome = 'dialog',
@@ -90,12 +97,17 @@ export function ProductVariantFormDialog({
   const { t: tc } = useTranslation('common')
   const [searchParams] = useSearchParams()
   const parentOrigin = resolvePlatformEmbedParentOrigin(searchParams, isAllowedParentOrigin)
-  const title = t('variant.addTitle')
+  const isNew = !variantId
+  const title = isNew ? t('variant.addTitle') : t('variant.editTitle')
   const embedStep =
     chrome === 'embed-page'
       ? parseProductVariantWizardStep(searchParams.get('step'))
-      : 1
-  const path = `/embed/dialogs/products/${productId}/variants/create`
+      : initialStep
+  const stepQuery = embedStep > 1 ? `?step=${embedStep}` : ''
+  const path = isNew
+    ? `/embed/dialogs/products/${productId}/variants/create${stepQuery}`
+    : `/embed/dialogs/products/${productId}/variants/${variantId}/edit${stepQuery}`
+  const finalSubmitLabel = isNew ? t('variant.addTitle') : t('saveChanges')
   const dialogRequestId =
     chrome === 'embed-page'
       ? (searchParams.get(PLATFORM_EMBED_QUERY.DIALOG_REQUEST_ID)?.trim() ?? null)
@@ -118,14 +130,25 @@ export function ProductVariantFormDialog({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const seededVariantIdRef = useRef<string | null>(null)
+  const [barcodeScanOpen, setBarcodeScanOpen] = useState(false)
+
+  const variantsForDuplicateCheck = useMemo(
+    () =>
+      isNew
+        ? existingVariants
+        : existingVariants.filter((item) => item.id !== variantId),
+    [existingVariants, isNew, variantId],
+  )
 
   const primaryLabelForStep = useCallback(
     (current: ProductVariantWizardStep, isSaving: boolean) => {
       if (isSaving) return t('saving')
       if (current < TOTAL_STEPS) return tc('next')
-      return t('variant.addTitle')
+      return finalSubmitLabel
     },
-    [t, tc],
+    [finalSubmitLabel, t, tc],
   )
 
   const { isHosted } = useRequestPlatformPeerDialog({
@@ -145,16 +168,45 @@ export function ProductVariantFormDialog({
   })
 
   useEffect(() => {
-    if (!open && chrome === 'dialog') return
-    const nextStep = chrome === 'embed-page' ? embedStep : 1
+    if (!open) return
+    const nextStep = chrome === 'embed-page' ? embedStep : initialStep
     setStep(nextStep)
     setFieldErrors({})
     setError(null)
-    setValues({
-      ...EMPTY_PRODUCT_VARIANT_WIZARD_VALUES,
-      kind: hasDefaultVariant ? 'custom' : 'default',
-    })
-  }, [chrome, embedStep, hasDefaultVariant, open])
+    if (isNew) {
+      seededVariantIdRef.current = null
+      setValues({
+        ...EMPTY_PRODUCT_VARIANT_WIZARD_VALUES,
+        kind: hasDefaultVariant ? 'custom' : 'default',
+      })
+    }
+  }, [chrome, embedStep, hasDefaultVariant, initialStep, isNew, open])
+
+  useEffect(() => {
+    if (!open || isNew || !variantId) return
+    if (seededVariantIdRef.current === variantId) return
+    let cancelled = false
+    async function loadVariant() {
+      setDetailLoading(true)
+      setError(null)
+      try {
+        const variant = await dataApi.getProductVariant(productId, variantId!)
+        if (cancelled) return
+        setValues(productVariantToWizardValues(variant, attributes))
+        seededVariantIdRef.current = variantId!
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : t('variant.loadDetailFailed'))
+        }
+      } finally {
+        if (!cancelled) setDetailLoading(false)
+      }
+    }
+    void loadVariant()
+    return () => {
+      cancelled = true
+    }
+  }, [attributes, isNew, open, productId, t, variantId])
 
   function patchValues(patch: Partial<ProductVariantWizardFormValues>) {
     setValues((prev) => ({ ...prev, ...patch }))
@@ -162,6 +214,10 @@ export function ProductVariantFormDialog({
 
   function validateStep(current: ProductVariantWizardStep): boolean {
     if (current === 1) {
+      if (!isNew) {
+        setFieldErrors({})
+        return true
+      }
       if (values.kind === 'default' && hasDefaultVariant) {
         setFieldErrors({ kind: 'A default variant already exists for this product.' })
         return false
@@ -174,7 +230,7 @@ export function ProductVariantFormDialog({
         setFieldErrors(flattenZodFieldErrors(result.error.issues))
         return false
       }
-      if (isDuplicateVariantCombination(values, attributes, existingVariants)) {
+      if (isDuplicateVariantCombination(values, attributes, variantsForDuplicateCheck)) {
         setFieldErrors({
           kind: 'A variant with this attribute combination already exists.',
         })
@@ -188,6 +244,7 @@ export function ProductVariantFormDialog({
       const result = productVariantWizardStep2Schema.safeParse({
         name: values.name,
         sku: values.sku,
+        barcode: values.barcode,
       })
       if (!result.success) {
         setFieldErrors(flattenZodFieldErrors(result.error.issues))
@@ -223,23 +280,35 @@ export function ProductVariantFormDialog({
   }
 
   async function handleSubmit() {
-    if (!validateStep(1) || !validateStep(2)) {
+    const step1Ok = validateStep(1)
+    const step2Ok = validateStep(2)
+    if (!step1Ok) {
       setStep(1)
+      return
+    }
+    if (!step2Ok) {
+      setStep(2)
       return
     }
     setSaving(true)
     setError(null)
     try {
-      const created = await dataApi.createProductVariant(
-        productId,
-        toCreateProductVariantPayload(values, attributes),
-      )
-      onSaved(created)
+      const item = isNew
+        ? await dataApi.createProductVariant(
+            productId,
+            toCreateProductVariantPayload(values, attributes),
+          )
+        : await dataApi.updateProductVariant(
+            productId,
+            variantId!,
+            toUpdateProductVariantPayload(values),
+          )
+      onSaved(item)
       if (chrome === 'dialog') {
         onOpenChange(false)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create variant')
+      setError(err instanceof Error ? err.message : t('variant.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -289,7 +358,7 @@ export function ProductVariantFormDialog({
   ])
 
   const stepIndex = step - 1
-  const isSubmitting = saving
+  const isSubmitting = saving || detailLoading
 
   const footer = (
     <div className="flex flex-nowrap items-center justify-end gap-2">
@@ -327,7 +396,7 @@ export function ProductVariantFormDialog({
           disabled={isSubmitting}
         >
           <Save className="mr-2 h-4 w-4" />
-          {isSubmitting ? t('saving') : t('variant.addTitle')}
+          {isSubmitting ? t('saving') : finalSubmitLabel}
         </Button>
       )}
     </div>
@@ -352,10 +421,11 @@ export function ProductVariantFormDialog({
         <ProductVariantWizardStepType
           values={values}
           attributes={attributes}
-          hasDefaultVariant={hasDefaultVariant}
+          hasDefaultVariant={hasDefaultVariant || !isNew}
           fieldErrors={fieldErrors}
           isSubmitting={isSubmitting}
           onChange={patchValues}
+          readOnly={!isNew}
         />
       ) : null}
 
@@ -367,6 +437,7 @@ export function ProductVariantFormDialog({
           fieldErrors={fieldErrors}
           isSubmitting={isSubmitting}
           onChange={patchValues}
+          onOpenBarcodeScan={() => setBarcodeScanOpen(true)}
         />
       ) : null}
 
@@ -376,23 +447,48 @@ export function ProductVariantFormDialog({
     </div>
   )
 
+  function handleOuterOpenChange(next: boolean) {
+    if (!next && barcodeScanOpen) {
+      setBarcodeScanOpen(false)
+      return
+    }
+    onOpenChange(next)
+  }
+
+  const scanDialog = (
+    <BarcodeScanDialog
+      open={barcodeScanOpen}
+      onOpenChange={setBarcodeScanOpen}
+      onScan={(code) => patchValues({ barcode: code })}
+    />
+  )
+
   if (chrome === 'embed-page') {
-    return <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+    return (
+      <>
+        <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+        {scanDialog}
+      </>
+    )
   }
 
   if (isHosted) return null
 
   return (
-    <CustomDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      description={stepDescriptions[stepIndex]}
-      sizeWidth={VARIANT_WIZARD_DIALOG_SIZE.sizeWidth}
-      sizeHeight={VARIANT_WIZARD_DIALOG_SIZE.sizeHeight}
-      footer={footer}
-    >
-      {body}
-    </CustomDialog>
+    <>
+      <CustomDialog
+        open={open}
+        onOpenChange={handleOuterOpenChange}
+        nestedDismissGuard={barcodeScanOpen}
+        title={title}
+        description={stepDescriptions[stepIndex]}
+        sizeWidth={VARIANT_WIZARD_DIALOG_SIZE.sizeWidth}
+        sizeHeight={VARIANT_WIZARD_DIALOG_SIZE.sizeHeight}
+        footer={footer}
+      >
+        {body}
+      </CustomDialog>
+      {scanDialog}
+    </>
   )
 }

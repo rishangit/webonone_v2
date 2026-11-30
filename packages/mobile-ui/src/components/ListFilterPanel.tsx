@@ -34,11 +34,15 @@ export function ListFilterTrigger({
       className={cn(
         CONTROL_HEIGHT_SM_CLASS,
         'w-11 shrink-0 items-center justify-center rounded-control border border-input-border bg-transparent',
-        active && 'border-primary',
+        active && 'border-primary bg-primary',
         className,
       )}
     >
-      <SlidersHorizontal size={18} color={active ? colors.primary : iconColor} strokeWidth={2} />
+      <SlidersHorizontal
+        size={18}
+        color={active ? colors.primaryText : iconColor}
+        strokeWidth={2}
+      />
     </Pressable>
   )
 }

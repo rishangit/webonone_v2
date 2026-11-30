@@ -16,6 +16,7 @@ import {
   StatusTag,
   PriceDisplay,
   useToast,
+  PrintToolbar,
 } from '@webonone/ui-kit'
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks'
 import { overlayIdentityFromSessionUser } from '@/shared/utils/overlayIdentityFromSessionUser'
@@ -115,20 +116,17 @@ export function SaleBillPage() {
       onBack={() => navigate('/sales')}
       backLabel={tc('back')}
       actions={
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
-            {t('bill.print')}
-          </Button>
+        <PrintToolbar printLabel={t('bill.print')}>
           {sale.status === 'completed' && canVoid ? (
             <Button type="button" variant="destructive" size="sm" onClick={() => setVoidOpen(true)}>
               {t('bill.void')}
             </Button>
           ) : null}
-        </div>
+        </PrintToolbar>
       }
     >
-      <div className="grid items-start gap-6 lg:grid-cols-3 print:grid-cols-1">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="grid items-start gap-3 lg:grid-cols-3 print:grid-cols-1">
+        <div className="flex flex-col gap-3 lg:col-span-2">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">{t('bill.linesTitle')}</CardTitle>
@@ -180,7 +178,7 @@ export function SaleBillPage() {
           </Card>
         </div>
 
-        <div className="flex flex-col gap-6 lg:col-span-1">
+        <div className="flex flex-col gap-3 lg:col-span-1">
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">{t('bill.detailsTitle')}</CardTitle>
