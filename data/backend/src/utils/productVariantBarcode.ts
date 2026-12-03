@@ -28,7 +28,7 @@ export function assertValidBarcodeFormat(barcode: string): void {
   if (barcode.length < 4 || barcode.length > 32) {
     throw new Error('VALIDATION: Barcode must be between 4 and 32 characters')
   }
-  if (!/^[0-9A-Za-z\-]+$/.test(barcode)) {
+  if (!/^[0-9A-Za-z-]+$/.test(barcode)) {
     throw new Error('VALIDATION: Barcode may only contain letters, digits, and hyphens')
   }
 }

@@ -84,7 +84,7 @@ export const productVariantWizardStep2Schema = z.object({
     .max(32)
     .optional()
     .refine(
-      (value) => !value || (value.length >= 4 && /^[0-9A-Za-z\-]+$/.test(value)),
+      (value) => !value || (value.length >= 4 && /^[0-9A-Za-z-]+$/.test(value)),
       'Barcode must be 4–32 characters',
     ),
 })
