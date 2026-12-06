@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks'
 import { websiteColorLibraryActions, websiteFontLibraryActions } from '../store'
+import { resolveFontSize } from '../document/theme'
 import type { WebsiteTextLibraryItem } from '../types'
+import { defaultSizeByBreakpoint } from './theme-editor/textStyleDefaults'
 import {
   findColorOptionId,
   flattenColorLibraryPalettes,
@@ -18,9 +20,10 @@ import {
   normalizeWebsiteElementCustomization,
   withPaletteColors,
 } from '../utils/websiteElementCustomization'
+import { mapThemeFontTokenOptions } from './theme-editor/fontTypeOptions'
 import { TextStyleBasicSettingsFields } from './TextStyleBasicSettingsFields'
 import { usableLibraryItems } from './WebsitePublishStatus'
-import { WebsiteElementCustomizationPreview } from './WebsiteElementCustomizationPreview'
+import { WebsiteTextElementPreview } from './WebsiteTextElementPreview'
 import {
   WebsiteElementEditorTabs,
   type WebsiteElementEditorTab,
@@ -41,6 +44,7 @@ export function TextLibraryItemEditor({
   const [fontId, setFontId] = useState('')
   const [colorId, setColorId] = useState('')
   const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>('general')
+  const previewBreakpoint = 'lg' as const
   const customization = normalizeWebsiteElementCustomization(item.definition.customization)
 
   useEffect(() => {
@@ -66,15 +70,24 @@ export function TextLibraryItemEditor({
   const previewSample = t('textPreviewSample')
   const d = item.definition
   const font = fonts.items.find((entry) => entry.id === fontId)
+  const previewFontFamily = font?.family ?? d.family
+  const resolvedSizeByBreakpoint = {
+    ...defaultSizeByBreakpoint(d.size),
+    ...d.sizeByBreakpoint,
+  }
+  const previewFontSize = resolveFontSize(
+    { size: d.size, sizeByBreakpoint: resolvedSizeByBreakpoint },
+    previewBreakpoint,
+  )
   const previewBaseStyle = {
-    fontFamily: font?.family ?? d.family,
-    fontSize: d.size,
+    ...themeFontFamilyStyle(previewFontFamily),
+    fontSize: previewFontSize,
     color: d.colorValue,
   }
   const elementVisual = withPaletteColors(
     {
       color: previewBaseStyle.color,
-      fontFamily: previewBaseStyle.fontFamily,
+      fontFamily: themeFontFamilyStyle(previewFontFamily)?.fontFamily ?? previewFontFamily,
       fontSize: previewBaseStyle.fontSize,
     },
     libraryPreviewPaletteValues(colorLibrary.items, colorOptions, [colorId]),
@@ -110,6 +123,7 @@ export function TextLibraryItemEditor({
         ),
         colorId,
         size: d.size,
+        sizeByBreakpoint: resolvedSizeByBreakpoint,
       }}
       styleDefaultPaletteId={libraryStyleDefaultPaletteId}
       perColorPaletteNoneLabel={libraryPerColorPaletteNoneLabel}
@@ -118,12 +132,13 @@ export function TextLibraryItemEditor({
         return libraryColorFieldOptions.filter((entry) => entry.paletteId === effective)
       }}
       fontOptions={[
-        ...usableLibraryItems(fonts.items, [fontId]).map((fontItem) => ({
-          id: fontItem.id,
-          label: fontItem.name,
-          fontFamily: fontItem.family,
-        })),
-        ...(!fontId && d.fontName ? [{ id: 'definition-font', label: d.fontName, fontFamily: d.family }] : []),
+        ...mapThemeFontTokenOptions(usableLibraryItems(fonts.items, [fontId]), previewSample),
+        ...(!fontId && d.fontName
+          ? mapThemeFontTokenOptions(
+              [{ id: 'definition-font', name: d.fontName, family: d.family }],
+              previewSample,
+            )
+          : []),
       ]}
       paletteOptions={usableLibraryItems(colorLibrary.items, [
         libraryPaletteIdFromOptionId(colorOptions, colorId),
@@ -152,20 +167,16 @@ export function TextLibraryItemEditor({
       generalView={generalView}
       general={generalView}
       preview={
-        <WebsiteElementCustomizationPreview
+        <WebsiteTextElementPreview
           scopeId={item.id}
-          kind="text"
           customization={customization}
-          placeholders={{ content: previewSample }}
           defaultHtml={defaultHtml}
           visual={elementVisual}
           baseStyle={previewBaseStyle}
-          className="min-h-[2rem] whitespace-pre-wrap"
-          fallback={
-            <p className="truncate" style={{ ...previewBaseStyle, ...themeFontFamilyStyle(font?.family ?? '') }}>
-              {previewSample}
-            </p>
-          }
+          previewSample={previewSample}
+          remountKey={`${item.id}-${fontId}-${colorId}-${previewFontSize}-${previewBreakpoint}-${d.family}`}
+          fontStylesheetUrl={font?.googleFontUrl ?? d.googleFontUrl}
+          fontFamily={previewFontFamily}
         />
       }
     />

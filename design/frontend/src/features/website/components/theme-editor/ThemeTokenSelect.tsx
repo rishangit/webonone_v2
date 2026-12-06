@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@webonone/ui-kit'
-import { themeFontFamilyStyle } from '../../utils/themeFontPreview'
-import { THEME_TOKEN_NONE } from './types'
+import { ChevronDown } from 'lucide-react'
+import { cn, inputGroupFocusRingClassName } from '@webonone/ui-kit'
+import { ThemeFontTypeOptionPreview } from './ThemeFontTypeOptionRow'
 
 export type ThemeTokenOption = {
   id: string
@@ -9,6 +9,7 @@ export type ThemeTokenOption = {
   swatch?: string
   fontFamily?: string
   previewText?: string
+  googleFontUrl?: string
 }
 
 type ThemeTokenSelectProps = {
@@ -16,65 +17,67 @@ type ThemeTokenSelectProps = {
   value: string
   options: ThemeTokenOption[]
   noneLabel?: string
-  allowNone?: boolean
   placeholder?: string
   onChange: (id: string) => void
   disabled?: boolean
+  pickerOpen: boolean
+  onPickerOpenChange: (open: boolean) => void
   'aria-required'?: boolean
   'aria-invalid'?: boolean | 'true' | 'false'
   'aria-describedby'?: string
 }
 
+/** Opens {@link ThemeFontTypePickerDialog} via `onPickerOpenChange`; render that dialog as a sibling of the parent shell dialog. */
 export function ThemeTokenSelect({
   id,
   value,
   options,
   noneLabel,
-  allowNone = true,
   placeholder,
-  onChange,
+  onChange: _onChange,
   disabled,
+  pickerOpen,
+  onPickerOpenChange,
   ...triggerProps
 }: ThemeTokenSelectProps) {
-  const { t } = useTranslation('common')
-  const clearedLabel = noneLabel || t('none')
+  const { t } = useTranslation('website')
+  const { t: tc } = useTranslation('common')
+  const clearedLabel = noneLabel || tc('none')
+  const selected = options.find((option) => option.id === value)
+  const invalid = triggerProps['aria-invalid'] === true || triggerProps['aria-invalid'] === 'true'
+  const sample = t('textPreviewSample')
+
   return (
-    <Select
-      value={allowNone ? value || THEME_TOKEN_NONE : value || undefined}
-      onValueChange={(next) => onChange(next === THEME_TOKEN_NONE ? '' : next)}
-      disabled={disabled}
-    >
-      <SelectTrigger id={id} {...triggerProps}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {allowNone ? <SelectItem value={THEME_TOKEN_NONE}>{clearedLabel}</SelectItem> : null}
-        {options.map((option) => (
-          <SelectItem key={option.id} value={option.id}>
-            {option.fontFamily ? (
-              <span className="flex min-w-0 flex-col gap-0.5 py-0.5">
-                <span className="truncate text-xs text-muted-foreground">{option.label}</span>
-                <span
-                  className="truncate text-base leading-snug"
-                  style={themeFontFamilyStyle(option.fontFamily)}
-                >
-                  {option.previewText ?? 'Aa'}
-                </span>
-              </span>
-            ) : option.swatch ? (
-              <span className="flex items-center gap-2">
-                <span
-                  className="h-4 w-4 shrink-0 rounded-sm border border-[hsl(var(--glass-border))]"
-                  style={{ backgroundColor: option.swatch }}
-                />
-                {option.label}
-              </span>
-            ) : (
-              option.label
-            )}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <>
+      {selected?.googleFontUrl ? <link rel="stylesheet" href={selected.googleFontUrl} /> : null}
+      <button
+        type="button"
+        id={id}
+        disabled={disabled}
+        className={cn(
+          'ui-shape-control flex min-h-10 w-full items-center gap-2 border border-input bg-transparent px-3 py-2 text-left text-sm',
+          inputGroupFocusRingClassName,
+          invalid && 'border-destructive focus-visible:ring-destructive/30',
+          disabled && 'cursor-not-allowed opacity-50',
+        )}
+        onClick={() => onPickerOpenChange(true)}
+        aria-haspopup="dialog"
+        aria-expanded={pickerOpen}
+        aria-required={triggerProps['aria-required']}
+        aria-invalid={invalid || undefined}
+        aria-describedby={triggerProps['aria-describedby']}
+      >
+        {selected ? (
+          selected.fontFamily ? (
+            <ThemeFontTypeOptionPreview option={selected} sample={sample} compact />
+          ) : (
+            <span className="min-w-0 truncate font-medium">{selected.label}</span>
+          )
+        ) : (
+          <span className="text-muted-foreground">{placeholder ?? clearedLabel}</span>
+        )}
+        <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
+    </>
   )
 }

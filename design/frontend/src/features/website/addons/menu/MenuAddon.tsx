@@ -52,20 +52,33 @@ function alignClass(align: 'start' | 'center' | 'end'): string {
   return 'justify-end'
 }
 
+function defaultMenuItemTextColor(theme: WebsiteTheme | null | undefined): string {
+  return theme?.bodyTextColor ?? '#111827'
+}
+
 function itemLinkStyle(
   theme: WebsiteTheme | null | undefined,
   textStyleId: string,
   breakpoint: AddonRenderProps['breakpoint'],
   elementPaletteId?: string | null,
 ): CSSProperties {
-  const style = theme?.textStyles.find((item) => item.id === textStyleId)
-  const paintId = paletteForColors(theme, style?.colorPaletteId, elementPaletteId)
-  const paintStyle = style && paintId ? { ...style, colorPaletteId: paintId } : style
+  const style = textStyleId ? theme?.textStyles.find((item) => item.id === textStyleId) : undefined
+  if (!style) {
+    return {
+      fontFamily: 'inherit',
+      fontSize: 16,
+      color: defaultMenuItemTextColor(theme),
+    }
+  }
+  const paintId = paletteForColors(theme, style.colorPaletteId, elementPaletteId)
+  const paintStyle = paintId ? { ...style, colorPaletteId: paintId } : style
   const snap = resolveTextStyle(theme ?? null, paintStyle, breakpoint)
+  const color =
+    snap.color && snap.color !== 'transparent' ? snap.color : defaultMenuItemTextColor(theme)
   return {
     fontFamily: snap.fontFamily,
     fontSize: snap.size,
-    color: snap.color,
+    color,
   }
 }
 

@@ -49,6 +49,8 @@ import {
   normalizeWebsiteElementCustomization,
   withPaletteColors,
 } from '../utils/websiteElementCustomization'
+import { mapThemeFontTokenOptions } from './theme-editor/fontTypeOptions'
+import { useWebsiteFontTypePicker } from '../hooks/useWebsiteFontTypePicker'
 import { ButtonStyleBasicSettingsFields } from './ButtonStyleBasicSettingsFields'
 import { WebsiteElementCustomizationPreview } from './WebsiteElementCustomizationPreview'
 import {
@@ -144,6 +146,7 @@ export function ButtonLibraryAddDialog({
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({})
   const [customization, setCustomization] = useState(emptyWebsiteElementCustomization())
   const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>(initialTab ?? 'preview')
+  const [fontPickerOpen, setFontPickerOpen] = useState(false)
   const [draftId, setDraftId] = useState(() => nanoid())
   const scopeId = item?.id ?? draftId
   const title = isEdit ? t('editButtonLibraryTitle') : t('addButtonToLibraryTitle')
@@ -176,6 +179,7 @@ export function ButtonLibraryAddDialog({
     if (!open) {
       editSessionRef.current = null
       setEditFormHydrating(false)
+      setFontPickerOpen(false)
       return
     }
 
@@ -399,6 +403,7 @@ export function ButtonLibraryAddDialog({
     onSubmit: submit,
   })
 
+  const previewSample = t('textPreviewSample')
   const previewLabel = t('buttonPreviewLabel')
   const background = colorOptions.find((entry) => entry.optionId === backgroundColorId)
   const textColor = colorOptions.find((entry) => entry.optionId === textColorId)
@@ -430,6 +435,20 @@ export function ButtonLibraryAddDialog({
     ]),
   )
   const defaultHtml = defaultElementHtml('button', scopeId, elementVisual)
+  const libraryFontOptions = mapThemeFontTokenOptions(
+    usableLibraryItems(fonts.items, [fontId]),
+    previewSample,
+  )
+  const { fontPickerDialog } = useWebsiteFontTypePicker({
+    chrome,
+    open: fontPickerOpen,
+    onOpenChange: setFontPickerOpen,
+    value: fontId,
+    options: libraryFontOptions,
+    allowNone: false,
+    onChange: setFontId,
+    peerDialogRequestId: dialogRequestId,
+  })
 
   const generalFields = generalTabLoading ? (
     <LoadingState label={t('loadingButtonLibrary')} />
@@ -468,6 +487,8 @@ export function ButtonLibraryAddDialog({
       onRemapColorForPalette={({ toPaletteId, colorId }) =>
         remapLibraryColorOptionId(colorOptions, toPaletteId, colorId)
       }
+      fontPickerOpen={fontPickerOpen}
+      onFontPickerOpenChange={setFontPickerOpen}
       onChange={(next) => {
         const previousStyleEffective = libraryStyleEffectivePaletteId
         const nextStyleEffective = next.styleColorPaletteId.trim() || libraryStyleDefaultPaletteId
@@ -512,11 +533,7 @@ export function ButtonLibraryAddDialog({
       }}
       fieldErrors={fieldErrors}
       extraError={fieldErrors.library}
-      fontOptions={usableLibraryItems(fonts.items, [fontId]).map((fontItem) => ({
-        id: fontItem.id,
-        label: fontItem.name,
-        fontFamily: fontItem.family,
-      }))}
+      fontOptions={libraryFontOptions}
       paletteOptions={libraryPaletteOptions}
       colorOptions={libraryColorFieldOptions}
       fontPlaceholder={t('pickFontRequired')}
@@ -557,31 +574,40 @@ export function ButtonLibraryAddDialog({
   )
 
   if (chrome === 'embed-page') {
-    return <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+    return (
+      <>
+        <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+        {fontPickerDialog}
+      </>
+    )
   }
   if (isHosted) return null
 
   return (
-    <CustomDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      description={description}
-      sizeWidth={WEBSITE_PAGE_DIALOG_SIZE.sizeWidth}
-      sizeHeight={WEBSITE_PAGE_DIALOG_SIZE.sizeHeight}
-      footer={
-        <>
-          <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onOpenChange(false)}>
-            {tc('cancel')}
-          </Button>
-          <Button type="button" className="h-10 px-4" onClick={submit} disabled={saving}>
-            <Save className="mr-2 h-4 w-4" aria-hidden />
-            {saving ? (isEdit ? t('saving') : t('creating')) : submitLabel}
-          </Button>
-        </>
-      }
-    >
-      {body}
-    </CustomDialog>
+    <>
+      <CustomDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        description={description}
+        sizeWidth={WEBSITE_PAGE_DIALOG_SIZE.sizeWidth}
+        sizeHeight={WEBSITE_PAGE_DIALOG_SIZE.sizeHeight}
+        nestedDismissGuard={fontPickerOpen}
+        footer={
+          <>
+            <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onOpenChange(false)}>
+              {tc('cancel')}
+            </Button>
+            <Button type="button" className="h-10 px-4" onClick={submit} disabled={saving}>
+              <Save className="mr-2 h-4 w-4" aria-hidden />
+              {saving ? (isEdit ? t('saving') : t('creating')) : submitLabel}
+            </Button>
+          </>
+        }
+      >
+        {body}
+      </CustomDialog>
+      {fontPickerDialog}
+    </>
   )
 }

@@ -47,7 +47,7 @@ export function WebsiteThemeTextStyleDetailPage() {
   const canManage = user?.role === 'super_admin' || user?.role === 'company_admin'
   const { detail, detailStatus } = useAppSelector((s) => s.websiteThemes)
   const [theme, setTheme] = useState<WebsiteTheme | null>(null)
-  const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>('general')
+  const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>('preview')
   const [editTab, setEditTab] = useState<WebsiteElementEditorTab | null>(null)
   const [previewBreakpoint, setPreviewBreakpoint] = useState<WebsiteBreakpoint>('lg')
 

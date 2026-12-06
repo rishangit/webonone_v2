@@ -24,12 +24,21 @@ export const inputInGroupFieldClassName =
 export const inputInvalidClassName =
   'aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/30'
 
-const inputSharedClassName =
-  'flex w-full text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-[var(--color-text)] disabled:cursor-not-allowed disabled:text-[var(--color-text-disabled)] disabled:opacity-50'
+/** Hides native steppers so number fields match text `Input` chrome. */
+export const numberInputChromeClassName =
+  '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
+
+/** Border, fill, and hover — matches Select, InputGroup, and Textarea; theme-aware via `--input` / `--input-background`. */
+export const inputControlSurfaceClassName =
+  'ui-shape-control border border-input bg-input-background transition-colors hover:border-primary/40'
+
+export const inputSharedClassName =
+  'flex w-full text-sm text-foreground placeholder:text-muted-foreground file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground disabled:cursor-not-allowed disabled:opacity-50'
 
 const inputStandaloneClassName = cn(
   inputSharedClassName,
-  'ui-shape-control h-10 border border-[var(--color-border)] bg-transparent px-3 py-2 hover:border-[var(--color-border-hover)]',
+  inputControlSurfaceClassName,
+  'h-10 px-3 py-2',
   inputFocusRingClassName,
   inputInvalidClassName,
 )

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2 } from 'lucide-react'
-import { Button, cn } from '@webonone/ui-kit'
+import { Button } from '@webonone/ui-kit'
 import { ManualTemplateField } from '../../components/ManualTemplateField'
 import {
   createEmptyNestedRow,
@@ -10,7 +10,7 @@ import {
   writeRecordValue,
   type ListDataNode,
 } from '../../document/list'
-import { TREE_NEST, TreeExpandToggle } from '../../components/contentTree/treeUi'
+import { TreeExpandToggle } from '../../components/contentTree/treeUi'
 import type { MediaRef } from '../../types'
 
 export type ListImagePickRequest = {
@@ -34,7 +34,7 @@ export function ListManualDataTree({
   const { t } = useTranslation('website')
 
   return (
-    <div className={cn(depth > 0 && TREE_NEST, 'space-y-2')}>
+    <div className={depth > 0 ? 'space-y-2 pl-3' : 'space-y-2'}>
       {nodes.map((node) =>
         node.kind === 'field' ? (
           <ManualTemplateField

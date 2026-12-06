@@ -50,6 +50,7 @@ export interface AddonRenderProps {
   onNavigatePage?: (path: string) => void
   /** Open AddAddonDialog to insert children into a slider slide template. */
   onAddChild?: () => void
+  onApplyToOtherScreens?: () => void
 }
 
 /** Open block/add-on settings for elements inside a list or slider item template. */

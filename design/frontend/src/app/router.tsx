@@ -110,6 +110,11 @@ const WebsiteTextLibraryDialogEmbedPage = lazy(() =>
     default: m.WebsiteTextLibraryDialogEmbedPage,
   })),
 )
+const WebsiteFontTypePickerEmbedPage = lazy(() =>
+  import('@/features/website/pages/WebsiteFontTypePickerEmbedPage').then((m) => ({
+    default: m.WebsiteFontTypePickerEmbedPage,
+  })),
+)
 const WebsiteColorLibraryDialogEmbedPage = lazy(() =>
   import('@/features/website/pages/WebsiteColorPaletteDialogEmbedPage').then((m) => ({
     default: m.WebsiteColorLibraryDialogEmbedPage,
@@ -592,6 +597,16 @@ export function App() {
                 <RoleRoute roles={[...manageRoles]}>
                   <LazyRoute>
                     <WebsiteLibraryPickerEmbedPage />
+                  </LazyRoute>
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/embed/dialogs/website/font-type-picker"
+              element={
+                <RoleRoute roles={['super_admin']}>
+                  <LazyRoute>
+                    <WebsiteFontTypePickerEmbedPage />
                   </LazyRoute>
                 </RoleRoute>
               }

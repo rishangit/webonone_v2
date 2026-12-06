@@ -36,7 +36,11 @@ export function fallbackTextSize(sizeByBreakpoint?: WebsiteTextStyle['sizeByBrea
   )
 }
 
-export function resolveFontSize(style: WebsiteTextStyle | undefined, breakpoint?: WebsiteBreakpoint): number {
+export type TextSizeSource = Pick<WebsiteTextStyle, 'size'> & {
+  sizeByBreakpoint?: WebsiteTextStyle['sizeByBreakpoint']
+}
+
+export function resolveFontSize(style: TextSizeSource | undefined, breakpoint?: WebsiteBreakpoint): number {
   if (!style) return 16
   if (breakpoint != null && style.sizeByBreakpoint?.[breakpoint] != null) {
     return style.sizeByBreakpoint[breakpoint] as number

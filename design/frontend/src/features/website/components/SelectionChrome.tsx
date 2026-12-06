@@ -28,6 +28,7 @@ interface SelectionChromeProps {
   onDuplicate?: () => void
   onSaveAsPreset?: () => void
   saveAsPresetDisabled?: boolean
+  onApplyToOtherScreens?: () => void
   onLayer: (direction: 'up' | 'down') => void
   onDelete: () => void
   onResizePointerDown: (
@@ -46,6 +47,7 @@ export function SelectionChrome({
   onDuplicate,
   onSaveAsPreset,
   saveAsPresetDisabled = false,
+  onApplyToOtherScreens,
   onLayer,
   onDelete,
   onResizePointerDown,
@@ -82,6 +84,9 @@ export function SelectionChrome({
               <DropdownMenuItem onClick={() => onAddAddon()}>{t('addAddon')}</DropdownMenuItem>
             ) : null}
             <DropdownMenuItem onClick={onOpenSettings}>{t('openSettings')}</DropdownMenuItem>
+            {onApplyToOtherScreens ? (
+              <DropdownMenuItem onClick={() => onApplyToOtherScreens()}>{t('applyToOtherScreens')}</DropdownMenuItem>
+            ) : null}
             {canManage && onDuplicate ? (
               <DropdownMenuItem onClick={() => onDuplicate()}>{t('duplicate')}</DropdownMenuItem>
             ) : null}

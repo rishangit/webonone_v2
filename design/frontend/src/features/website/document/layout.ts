@@ -104,11 +104,12 @@ export function writeContainerHeight(
   breakpoint: WebsiteBreakpoint,
   height: number,
 ): WebsiteDocumentV1['container'] {
+  const safeHeight = Number.isFinite(height) ? Math.max(ROW_HEIGHT, height) : container.height
   return {
     ...container,
     heightByBreakpoint: {
       ...container.heightByBreakpoint,
-      [breakpoint]: height,
+      [breakpoint]: safeHeight,
     },
   }
 }

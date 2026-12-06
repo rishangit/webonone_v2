@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { FormField, Input, ReadOnlyField, Tabs, TabsList, TabsTrigger } from '@webonone/ui-kit'
-import { fallbackTextSize, resolveTextStyle } from '../../document/theme'
-import { WEBSITE_BREAKPOINTS, type WebsiteBreakpoint, type WebsiteTextStyle, type WebsiteTheme } from '../../types'
+import { resolveTextStyle } from '../../document/theme'
+import { type WebsiteBreakpoint, type WebsiteTextStyle, type WebsiteTheme } from '../../types'
 import { colorSlotId, colorSlotIndex } from '../../utils/colorSelect'
 import {
   migrateLegacyTextStylePalette,
@@ -21,14 +20,12 @@ import {
   TextStyleBasicSettingsFields,
   type TextStyleBasicSettingsOption,
 } from '../TextStyleBasicSettingsFields'
-import { WebsiteElementCustomizationPreview } from '../WebsiteElementCustomizationPreview'
-import {
-  WebsiteElementEditorTabs,
-  type WebsiteElementEditorLayout,
-  type WebsiteElementEditorMode,
-  type WebsiteElementEditorTab,
-} from '../WebsiteElementEditorTabs'
-import { defaultSizeByBreakpoint, SIZE_LABEL_KEYS } from './textStyleDefaults'
+import { WebsiteTextElementPreview } from '../WebsiteTextElementPreview'
+import type { WebsiteElementEditorLayout, WebsiteElementEditorMode, WebsiteElementEditorTab } from '../WebsiteElementEditorTabs'
+import { themeFontFamilyStyle } from '../../utils/themeFontPreview'
+import { mapThemeFontTokenOptions } from './fontTypeOptions'
+import { ThemeTextStyleDialogEditorTabs } from './ThemeTextStyleDialogEditorTabs'
+import { ThemeTextStyleDetailViewTabs } from './ThemeTextStyleDetailViewTabs'
 
 type ThemeTextStyleEditPanelProps = {
   theme: WebsiteTheme
@@ -37,11 +34,13 @@ type ThemeTextStyleEditPanelProps = {
   fieldErrors: Record<string, string>
   elementTab: WebsiteElementEditorTab
   onElementTabChange: (tab: WebsiteElementEditorTab) => void
-  previewBreakpoint: WebsiteBreakpoint
-  onPreviewBreakpointChange: (breakpoint: WebsiteBreakpoint) => void
+  previewBreakpoint?: WebsiteBreakpoint
+  onPreviewBreakpointChange?: (breakpoint: WebsiteBreakpoint) => void
   layout?: WebsiteElementEditorLayout
   mode?: WebsiteElementEditorMode
   onEdit?: (tab: WebsiteElementEditorTab) => void
+  fontPickerOpen?: boolean
+  onFontPickerOpenChange?: (open: boolean) => void
 }
 
 export function ThemeTextStyleEditPanel({
@@ -51,11 +50,13 @@ export function ThemeTextStyleEditPanel({
   fieldErrors,
   elementTab,
   onElementTabChange,
-  previewBreakpoint,
+  previewBreakpoint = 'lg',
   onPreviewBreakpointChange,
   layout = 'dialog',
   mode = 'edit',
   onEdit,
+  fontPickerOpen,
+  onFontPickerOpenChange,
 }: ThemeTextStyleEditPanelProps) {
   const { t } = useTranslation('website')
   const { t: tc } = useTranslation('common')
@@ -64,7 +65,7 @@ export function ThemeTextStyleEditPanel({
   const previewSample = t('textPreviewSample')
   const customization = normalizeWebsiteElementCustomization(values.customization)
   const previewBaseStyle = {
-    fontFamily: snap.fontFamily,
+    ...themeFontFamilyStyle(snap.fontFamily),
     fontSize: snap.size,
     color: snap.color,
     backgroundColor: theme.pageBackground,
@@ -74,10 +75,11 @@ export function ThemeTextStyleEditPanel({
   const stylePaletteName = theme.colorPalettes.find((palette) => palette.id === stylePaletteEffective)?.name
   const previewPaletteId =
     stylePaletteId(theme, styleValues.fontColorPaletteId) || stylePaletteEffective
+  const previewFontFamily = themeFontFamilyStyle(snap.fontFamily)?.fontFamily ?? snap.fontFamily
   const elementVisual = withPaletteColors(
     {
       color: snap.color,
-      fontFamily: snap.fontFamily,
+      fontFamily: previewFontFamily,
       fontSize: snap.size,
     },
     themePaletteColorValues(theme, previewPaletteId),
@@ -101,14 +103,11 @@ export function ThemeTextStyleEditPanel({
       ? [...options, { id, label: missingTokenLabel }]
       : options
   const fontOptions = withTokenFallback(
-    theme.fonts.map((font) => ({
-      id: font.id,
-      label: font.name || font.family,
-      fontFamily: font.family,
-      previewText: previewSample,
-    })),
+    mapThemeFontTokenOptions(theme.fonts, previewSample),
     styleValues.fontId,
   )
+  const previewFontUrl =
+    snap.googleFontUrl ?? fontOptions.find((entry) => entry.id === styleValues.fontId)?.googleFontUrl
   const colorSlot = colorSlotId(styleValues.colorIndex)
 
   function remapSingleColor(paletteId: string, colorId: string) {
@@ -130,6 +129,7 @@ export function ThemeTextStyleEditPanel({
     fontColorPaletteId: fontColorPaletteUi,
     colorId: colorSlot,
     size: styleValues.size,
+    sizeByBreakpoint: values.sizeByBreakpoint,
   }
 
   const textBasicProps = {
@@ -146,35 +146,31 @@ export function ThemeTextStyleEditPanel({
     fontOptions,
     paletteOptions,
     colorOptions: themeColorOptionsForPalette(theme, themePaletteId),
-    allowNone: true as const,
     noneLabel: tc('none'),
     fontPlaceholder: t('pickFontRequired'),
     colorPlaceholder: t('pickColorRequired'),
-    showSize: false as const,
   }
 
-  const breakpointSizesView = (
-    <div className="grid grid-cols-5 gap-2">
-      {WEBSITE_BREAKPOINTS.map((breakpoint) => (
-        <ReadOnlyField
-          key={breakpoint}
-          label={t(SIZE_LABEL_KEYS[breakpoint])}
-          value={String(values.sizeByBreakpoint?.[breakpoint] ?? values.size)}
-        />
-      ))}
-    </div>
-  )
-
-  const generalView = (
-    <TextStyleBasicSettingsFields mode="view" {...textBasicProps}>
-      {breakpointSizesView}
-    </TextStyleBasicSettingsFields>
+  const textElementPreview = (
+    <WebsiteTextElementPreview
+      scopeId={values.id}
+      customization={customization}
+      defaultHtml={defaultHtml}
+      visual={elementVisual}
+      baseStyle={previewBaseStyle}
+      previewSample={previewSample}
+      remountKey={`${values.id}-${styleValues.fontId}-${styleValues.colorIndex}-${snap.size}-${previewBreakpoint}`}
+      fontStylesheetUrl={previewFontUrl}
+      fontFamily={snap.fontFamily}
+    />
   )
 
   const generalFields = (
     <TextStyleBasicSettingsFields
       mode="edit"
       {...textBasicProps}
+      fontPickerOpen={fontPickerOpen}
+      onFontPickerOpenChange={onFontPickerOpenChange}
       onChange={(next) => {
         const nextStylePaletteId = storedPaletteOverride(themePaletteId, next.styleColorPaletteId)
         const nextStyleEffective = stylePaletteId(theme, nextStylePaletteId)
@@ -192,87 +188,48 @@ export function ThemeTextStyleEditPanel({
             colorPaletteId: nextStylePaletteId,
             fontColorPaletteId: storedPaletteOverride(nextStyleEffective, next.fontColorPaletteId),
             colorIndex,
+            size: next.size,
+            sizeByBreakpoint: next.sizeByBreakpoint,
           }),
         )
       }}
-    >
-      <>
-      <div className="grid grid-cols-5 gap-2">
-        {WEBSITE_BREAKPOINTS.map((breakpoint) => (
-          <FormField
-            key={breakpoint}
-            label={t(SIZE_LABEL_KEYS[breakpoint])}
-            htmlFor={`theme-text-size-${breakpoint}`}
-            error={fieldErrors[`sizeByBreakpoint.${breakpoint}`]}
-          >
-            <Input
-              type="number"
-              min={8}
-              max={200}
-              value={values.sizeByBreakpoint?.[breakpoint] ?? values.size}
-              onChange={(event) => {
-                const sizeByBreakpoint = {
-                  ...defaultSizeByBreakpoint(values.size),
-                  ...values.sizeByBreakpoint,
-                  [breakpoint]: Number(event.target.value) || 16,
-                }
-                onValuesChange({
-                  ...values,
-                  sizeByBreakpoint,
-                  size: fallbackTextSize(sizeByBreakpoint),
-                })
-              }}
-            />
-          </FormField>
-        ))}
-      </div>
-      <div className="flex items-center justify-end gap-2">
-        <p className="text-xs text-muted-foreground">{t('breakpoint')}</p>
-        <Tabs
-          value={previewBreakpoint}
-          onValueChange={(value) => onPreviewBreakpointChange(value as WebsiteBreakpoint)}
-        >
-          <TabsList className="h-8 w-auto min-w-0 px-0" aria-label={t('breakpoint')}>
-            {WEBSITE_BREAKPOINTS.map((item) => (
-              <TabsTrigger key={item} value={item} className="h-7 px-2 text-xs">
-                {item}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
-      </>
-    </TextStyleBasicSettingsFields>
+    />
   )
 
+  if (layout === 'detail') {
+    return (
+      <ThemeTextStyleDetailViewTabs
+        tab={elementTab}
+        onTabChange={onElementTabChange}
+        kind="text"
+        mode={mode}
+        onEdit={onEdit}
+        scopeId={values.id}
+        customization={customization}
+        defaultHtml={defaultHtml}
+        visual={elementVisual}
+        onCustomizationChange={(next) => onValuesChange({ ...values, customization: next })}
+        preview={textElementPreview}
+        previewBreakpoint={previewBreakpoint}
+        onPreviewBreakpointChange={onPreviewBreakpointChange}
+      />
+    )
+  }
+
   return (
-    <WebsiteElementEditorTabs
+    <ThemeTextStyleDialogEditorTabs
       tab={elementTab}
       onTabChange={onElementTabChange}
       kind="text"
-      layout={layout}
-      mode={mode}
-      onEdit={onEdit}
       scopeId={values.id}
       customization={customization}
       defaultHtml={defaultHtml}
       visual={elementVisual}
       onCustomizationChange={(next) => onValuesChange({ ...values, customization: next })}
-      preview={
-        <WebsiteElementCustomizationPreview
-          scopeId={values.id}
-          kind="text"
-          customization={customization}
-          placeholders={{ content: previewSample }}
-          defaultHtml={defaultHtml}
-          visual={elementVisual}
-          baseStyle={previewBaseStyle}
-          className="min-h-[2rem] whitespace-pre-wrap"
-          fallback={<p className="truncate" style={previewBaseStyle}>{previewSample}</p>}
-        />
-      }
       general={generalFields}
-      generalView={generalView}
+      preview={textElementPreview}
+      previewBreakpoint={previewBreakpoint}
+      onPreviewBreakpointChange={(next) => onPreviewBreakpointChange?.(next)}
     />
   )
 }

@@ -15,6 +15,7 @@ import {
   OtpInput,
   Label,
   MultiSelect,
+  NumberInput,
   PasswordInput,
   PhoneInput,
   SearchInput,
@@ -63,6 +64,7 @@ export function ControlsPage() {
   const [otp4, setOtp4] = useState('')
   const [otp6, setOtp6] = useState('')
   const [searchDemo, setSearchDemo] = useState('Glass')
+  const [quantityDemo, setQuantityDemo] = useState(16)
   const browserDefaultCountry = useMemo(() => getBrowserDefaultCountryIso2(), [])
   const phoneE164 = formatPhoneE164(phoneCountry, phoneNational)
 
@@ -125,6 +127,34 @@ export function ControlsPage() {
             <InputGroupIcon icon={Mail} />
             <Input placeholder="Email" inGroup />
           </InputGroup>
+        </div>
+      </DemoSection>
+
+      <DemoSection
+        id="number-input"
+        title="Number input"
+        description="Same chrome as plain text Input (height, border, focus ring); native steppers are hidden."
+      >
+        <div className="grid max-w-md grid-cols-2 gap-3">
+          <FormField label="Plain text" htmlFor="demo-plain-compare">
+            <Input
+              id="demo-plain-compare"
+              aiAssist={false}
+              value={String(quantityDemo)}
+              readOnly
+              aria-label="Plain text comparison"
+            />
+          </FormField>
+          <FormField label="Font size (px)" htmlFor="demo-font-size">
+            <NumberInput
+              id="demo-font-size"
+              min={8}
+              max={200}
+              emptyFallback={16}
+              value={quantityDemo}
+              onChange={setQuantityDemo}
+            />
+          </FormField>
         </div>
       </DemoSection>
 

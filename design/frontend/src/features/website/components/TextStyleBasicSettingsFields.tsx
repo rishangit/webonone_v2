@@ -5,13 +5,17 @@ import {
   Form,
   FormField,
   Input,
+  NumberInput,
   PaletteColorSelect,
   ReadOnlyField,
 } from '@webonone/ui-kit'
+import { fallbackTextSize } from '../document/theme'
+import { WEBSITE_BREAKPOINTS, type WebsiteBreakpoint } from '../types'
 import { toColorPaletteSelectOptions } from '../utils/colorSelect'
 import { paletteDisplayName } from '../utils/paletteDisplay'
 import type { ThemePaletteSelectOption } from '../utils/websitePalette'
 import { ThemeTokenSelect, type ThemeTokenOption } from './theme-editor/ThemeTokenSelect'
+import { defaultSizeByBreakpoint, SIZE_LABEL_KEYS } from './theme-editor/textStyleDefaults'
 
 export type TextStyleBasicSettingsValues = {
   name: string
@@ -20,6 +24,7 @@ export type TextStyleBasicSettingsValues = {
   fontColorPaletteId: string
   colorId: string
   size: number
+  sizeByBreakpoint?: Partial<Record<WebsiteBreakpoint, number>>
 }
 
 export type TextStyleBasicSettingsOption = ThemeTokenOption & { paletteId?: string }
@@ -51,7 +56,6 @@ export function TextStyleBasicSettingsFields({
   colorOptions,
   styleDefaultPaletteId = '',
   idPrefix,
-  allowNone = false,
   noneLabel,
   stylePaletteNoneLabel,
   perColorPaletteNoneLabel,
@@ -60,6 +64,8 @@ export function TextStyleBasicSettingsFields({
   showSize = true,
   getColorOptionsForPalette,
   onRemapColorForPalette,
+  fontPickerOpen,
+  onFontPickerOpenChange,
   children,
 }: {
   mode: 'edit' | 'view'
@@ -72,7 +78,6 @@ export function TextStyleBasicSettingsFields({
   colorOptions: TextStyleBasicSettingsOption[]
   styleDefaultPaletteId?: string
   idPrefix: string
-  allowNone?: boolean
   noneLabel?: string
   stylePaletteNoneLabel?: string
   perColorPaletteNoneLabel?: string
@@ -85,6 +90,8 @@ export function TextStyleBasicSettingsFields({
     toPaletteId: string
     colorId: string
   }) => string
+  fontPickerOpen?: boolean
+  onFontPickerOpenChange?: (open: boolean) => void
   children?: ReactNode
 }) {
   const { t } = useTranslation('website')
@@ -103,6 +110,56 @@ export function TextStyleBasicSettingsFields({
   function patch(partial: Partial<TextStyleBasicSettingsValues>) {
     onChange?.({ ...values, ...partial })
   }
+
+  function breakpointSizeDisplay(breakpoint: WebsiteBreakpoint): number {
+    return values.sizeByBreakpoint?.[breakpoint] ?? values.size
+  }
+
+  function onBreakpointSizeChange(breakpoint: WebsiteBreakpoint, nextSize: number) {
+    const sizeByBreakpoint = {
+      ...defaultSizeByBreakpoint(values.size),
+      ...values.sizeByBreakpoint,
+      [breakpoint]: nextSize,
+    }
+    patch({
+      sizeByBreakpoint,
+      size: fallbackTextSize(sizeByBreakpoint),
+    })
+  }
+
+  const breakpointSizesView = showSize ? (
+    <div className="grid grid-cols-5 gap-2">
+      {WEBSITE_BREAKPOINTS.map((breakpoint) => (
+        <ReadOnlyField
+          key={breakpoint}
+          label={t(SIZE_LABEL_KEYS[breakpoint])}
+          value={String(breakpointSizeDisplay(breakpoint))}
+        />
+      ))}
+    </div>
+  ) : null
+
+  const breakpointSizesEdit = showSize ? (
+    <div className="grid grid-cols-5 gap-2">
+      {WEBSITE_BREAKPOINTS.map((breakpoint) => (
+        <FormField
+          key={breakpoint}
+          label={t(SIZE_LABEL_KEYS[breakpoint])}
+          htmlFor={`${idPrefix}-size-${breakpoint}`}
+          error={fieldErrors[`sizeByBreakpoint.${breakpoint}`] ?? fieldErrors.size}
+        >
+          <NumberInput
+            id={`${idPrefix}-size-${breakpoint}`}
+            min={8}
+            max={200}
+            emptyFallback={16}
+            value={breakpointSizeDisplay(breakpoint)}
+            onChange={(nextSize) => onBreakpointSizeChange(breakpoint, nextSize)}
+          />
+        </FormField>
+      ))}
+    </div>
+  ) : null
 
   function onStyleColorPaletteChange(nextPaletteId: string) {
     const previousStyleEffective = styleEffectivePaletteId
@@ -185,7 +242,7 @@ export function TextStyleBasicSettingsFields({
             )
           }
         />
-        {showSize ? <ReadOnlyField label={t('sizeLg')} value={String(values.size)} /> : null}
+        {breakpointSizesView}
         {children}
       </div>
     )
@@ -210,10 +267,11 @@ export function TextStyleBasicSettingsFields({
           id={`${idPrefix}-font`}
           value={values.fontId}
           options={fontOptions}
-          allowNone={allowNone}
           noneLabel={none}
           placeholder={fontPlaceholder}
           onChange={(fontId) => patch({ fontId })}
+          pickerOpen={fontPickerOpen ?? false}
+          onPickerOpenChange={onFontPickerOpenChange ?? (() => undefined)}
           aria-required
           aria-invalid={Boolean(fieldErrors.fontId)}
         />
@@ -277,18 +335,7 @@ export function TextStyleBasicSettingsFields({
         )}
       </FormField>
 
-      {showSize ? (
-        <FormField label={t('sizeLg')} htmlFor={`${idPrefix}-size`} required error={fieldErrors.size}>
-          <Input
-            id={`${idPrefix}-size`}
-            type="number"
-            min={8}
-            max={200}
-            value={values.size}
-            onChange={(event) => patch({ size: Number(event.target.value) || 16 })}
-          />
-        </FormField>
-      ) : null}
+      {breakpointSizesEdit}
       {children}
     </Form>
   )

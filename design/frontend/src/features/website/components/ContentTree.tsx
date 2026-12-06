@@ -4,7 +4,7 @@ import { Box, LayoutTemplate } from 'lucide-react'
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
-  cn,
+  TooltipProvider,
 } from '@webonone/ui-kit'
 import { getAddonModuleByType } from '../addons/registry'
 import { TreeHoverProvider } from '../document/canvasHighlight'
@@ -26,7 +26,15 @@ import {
   type TemplateTreeCallbacks,
 } from './contentTree/TemplateTreeNodes'
 import { CopyCanvasElementToAiMenuItem } from './CopyCanvasElementToAiMenuItem'
-import { ADDON_ICONS, TREE_NEST, TreeDropFrame, TreeExpandToggle, TreeNavRow, TreeRowMenu } from './contentTree/treeUi'
+import {
+  ADDON_ICONS,
+  TreeDropFrame,
+  TreeExpandToggle,
+  TreeNavRow,
+  TreeRowLayout,
+  TreeRowMenu,
+  TREE_ROW_STACK_CLASS,
+} from './contentTree/treeUi'
 import { isTemplateHost } from '../document/templateHost'
 
 interface ContentTreeProps {
@@ -152,6 +160,7 @@ function AddonTreeNode({
   addon,
   hostBlockId,
   addonIndex,
+  depth,
   selection,
   canManage,
   collapsed,
@@ -174,6 +183,7 @@ function AddonTreeNode({
   addon: WebsiteAddon
   hostBlockId: string
   addonIndex: number
+  depth: number
   selection: DesignerSelection | null
   canManage: boolean
   collapsed: Record<string, boolean>
@@ -210,6 +220,7 @@ function AddonTreeNode({
         addon={addon}
         hostBlockId={hostBlockId}
         addonIndex={addonIndex}
+        depth={depth}
         context={context}
         drag={drag}
         setDrag={setDrag}
@@ -266,8 +277,9 @@ function AddonTreeNode({
       onDragHover={canManage && drag ? hoverAddon : undefined}
       onDrop={canManage && drag ? dropAddon : undefined}
     >
-    <TreeNavRow
-      treeId={`addon:${addon.id}`}
+      <TreeRowLayout depth={depth}>
+        <TreeNavRow
+          treeId={`addon:${addon.id}`}
       icon={AddonIcon}
       label={label}
       subtitle={typeLabel}
@@ -320,7 +332,8 @@ function AddonTreeNode({
           </TreeRowMenu>
         ) : null
       }
-    />
+        />
+      </TreeRowLayout>
     </TreeDropFrame>
   )
 }
@@ -429,25 +442,26 @@ function BlockTreeNode({
   }
 
   return (
-    <div>
+    <div className={TREE_ROW_STACK_CLASS}>
       <TreeDropFrame
         placement={rowPlacement}
         nestable
         onDragHover={canManage && drag ? hoverBlock : undefined}
         onDrop={canManage && drag ? dropBlock : undefined}
       >
-      <div className="flex items-center">
-        {hasNesting ? (
-          <TreeExpandToggle
-            open={open}
-            expandLabel={t('expand')}
-            collapseLabel={t('collapse')}
-            onToggle={() => setCollapsed((current) => ({ ...current, [block.id]: !current[block.id] }))}
-          />
-        ) : (
-          <span className="w-4 shrink-0" aria-hidden />
-        )}
-        <div className="min-w-0 flex-1">
+        <TreeRowLayout
+          depth={depth}
+          toggle={
+            hasNesting ? (
+              <TreeExpandToggle
+                open={open}
+                expandLabel={t('expand')}
+                collapseLabel={t('collapse')}
+                onToggle={() => setCollapsed((current) => ({ ...current, [block.id]: !current[block.id] }))}
+              />
+            ) : undefined
+          }
+        >
           <TreeNavRow
             treeId={`block:${block.id}`}
             icon={Box}
@@ -510,11 +524,10 @@ function BlockTreeNode({
               ) : null
             }
           />
-        </div>
-      </div>
+        </TreeRowLayout>
       </TreeDropFrame>
       {open && hasNesting ? (
-        <div className={cn('mt-0.5 space-y-0.5', TREE_NEST)}>
+        <div className={TREE_ROW_STACK_CLASS}>
           {addons.map((addon, addonIndex) => (
             <AddonTreeNode
               key={addon.id}
@@ -522,6 +535,7 @@ function BlockTreeNode({
               addon={addon}
               hostBlockId={block.id}
               addonIndex={addonIndex}
+              depth={depth + 1}
               selection={selection}
               canManage={canManage}
               collapsed={collapsed}
@@ -657,9 +671,10 @@ export function ContentTree({
 
   return (
     <TreeHoverProvider onHover={onHover}>
+    <TooltipProvider delayDuration={300} skipDelayDuration={0}>
     <nav
       ref={rootRef}
-      className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 scrollbar-themed"
+      className="flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto p-1.5 scrollbar-themed"
       aria-label={t('contentTree')}
       onDragLeave={(event) => {
         const next = event.relatedTarget
@@ -668,28 +683,30 @@ export function ContentTree({
       }}
     >
       <h2 className="sr-only">{t('contentTree')}</h2>
-      <TreeNavRow
-        treeId="container"
-        icon={LayoutTemplate}
-        label={t('container')}
-        hoverTarget={{ kind: 'container' }}
-        active={selection?.kind === 'container'}
-        onSelect={() => onSelect({ kind: 'container' })}
-        menu={
-          canManage ? (
-            <TreeRowMenu ariaLabel={t('actionsFor', { name: t('container') })}>
-              <DropdownMenuItem
-                onClick={() => {
-                  onSelect({ kind: 'container' })
-                  onOpenContainerSettings()
-                }}
-              >
-                {t('openSettings')}
-              </DropdownMenuItem>
-            </TreeRowMenu>
-          ) : null
-        }
-      />
+      <TreeRowLayout depth={0}>
+        <TreeNavRow
+          treeId="container"
+          icon={LayoutTemplate}
+          label={t('container')}
+          hoverTarget={{ kind: 'container' }}
+          active={selection?.kind === 'container'}
+          onSelect={() => onSelect({ kind: 'container' })}
+          menu={
+            canManage ? (
+              <TreeRowMenu ariaLabel={t('actionsFor', { name: t('container') })}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    onSelect({ kind: 'container' })
+                    onOpenContainerSettings()
+                  }}
+                >
+                  {t('openSettings')}
+                </DropdownMenuItem>
+              </TreeRowMenu>
+            ) : null
+          }
+        />
+      </TreeRowLayout>
       {blocks.map((block, blockIndex) => (
         <BlockTreeNode
           key={block.id}
@@ -723,6 +740,7 @@ export function ContentTree({
         />
       ))}
     </nav>
+    </TooltipProvider>
     </TreeHoverProvider>
   )
 }

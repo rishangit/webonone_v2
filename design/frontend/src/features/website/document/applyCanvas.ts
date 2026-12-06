@@ -527,7 +527,8 @@ function growBlock(document: WebsiteDocumentV1, blockId: string): WebsiteDocumen
   })
 }
 
-function growFromBlock(document: WebsiteDocumentV1, blockId: string): WebsiteDocumentV1 {
+/** Grow a block and each ancestor so nested layouts are not clipped after moves/resizes. */
+export function growBlockChain(document: WebsiteDocumentV1, blockId: string): WebsiteDocumentV1 {
   let next = growBlock(document, blockId)
   let parent = parentBlockId(next.blocks, blockId, null)
   while (parent) {
@@ -535,6 +536,10 @@ function growFromBlock(document: WebsiteDocumentV1, blockId: string): WebsiteDoc
     parent = parentBlockId(next.blocks, parent, null)
   }
   return next
+}
+
+function growFromBlock(document: WebsiteDocumentV1, blockId: string): WebsiteDocumentV1 {
+  return growBlockChain(document, blockId)
 }
 
 function widenForContent(

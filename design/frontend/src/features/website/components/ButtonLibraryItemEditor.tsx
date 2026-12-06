@@ -18,6 +18,7 @@ import {
   normalizeWebsiteElementCustomization,
   withPaletteColors,
 } from '../utils/websiteElementCustomization'
+import { mapThemeFontTokenOptions } from './theme-editor/fontTypeOptions'
 import { ButtonStyleBasicSettingsFields } from './ButtonStyleBasicSettingsFields'
 import { usableLibraryItems } from './WebsitePublishStatus'
 import { WebsiteElementCustomizationPreview } from './WebsiteElementCustomizationPreview'
@@ -69,6 +70,7 @@ export function ButtonLibraryItemEditor({
     }
   }, [colorOptions, fonts.items, item])
 
+  const previewSample = t('textPreviewSample')
   const previewLabel = t('buttonPreviewLabel')
   const d = item.definition
   const font = fonts.items.find((entry) => entry.id === fontId)
@@ -154,13 +156,18 @@ export function ButtonLibraryItemEditor({
         return libraryColorFieldOptions.filter((entry) => entry.paletteId === effective)
       }}
       fontOptions={[
-        ...usableLibraryItems(fonts.items, [fontId]).map((fontItem) => ({
-          id: fontItem.id,
-          label: fontItem.name,
-          fontFamily: fontItem.family,
-        })),
+        ...mapThemeFontTokenOptions(usableLibraryItems(fonts.items, [fontId]), previewSample),
         ...(!fontId && d.textFontName
-          ? [{ id: 'definition-font', label: d.textFontName, fontFamily: d.textFontFamily }]
+          ? mapThemeFontTokenOptions(
+              [
+                {
+                  id: 'definition-font',
+                  name: d.textFontName,
+                  family: d.textFontFamily,
+                },
+              ],
+              previewSample,
+            )
           : []),
       ]}
       paletteOptions={usableLibraryItems(colorLibrary.items, [

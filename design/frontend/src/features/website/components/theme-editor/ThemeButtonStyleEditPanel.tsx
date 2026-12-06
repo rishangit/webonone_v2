@@ -24,12 +24,14 @@ import {
   type ButtonStyleBasicSettingsValues,
 } from '../ButtonStyleBasicSettingsFields'
 import { WebsiteElementCustomizationPreview } from '../WebsiteElementCustomizationPreview'
+import { WebsitePreviewFontLinks } from '../WebsitePreviewFontLinks'
 import {
   WebsiteElementEditorTabs,
   type WebsiteElementEditorLayout,
   type WebsiteElementEditorMode,
   type WebsiteElementEditorTab,
 } from '../WebsiteElementEditorTabs'
+import { mapThemeFontTokenOptions } from './fontTypeOptions'
 
 type ThemeButtonStyleEditPanelProps = {
   theme: WebsiteTheme
@@ -42,6 +44,8 @@ type ThemeButtonStyleEditPanelProps = {
   layout?: WebsiteElementEditorLayout
   mode?: WebsiteElementEditorMode
   onEdit?: (tab: WebsiteElementEditorTab) => void
+  fontPickerOpen?: boolean
+  onFontPickerOpenChange?: (open: boolean) => void
 }
 
 function uiPaletteOverride(stored: string | null | undefined, inheritFromPaletteId: string): string {
@@ -67,6 +71,8 @@ export function ThemeButtonStyleEditPanel({
   layout = 'dialog',
   mode = 'edit',
   onEdit,
+  fontPickerOpen,
+  onFontPickerOpenChange,
 }: ThemeButtonStyleEditPanelProps) {
   const { t } = useTranslation('website')
   const { t: tc } = useTranslation('common')
@@ -102,11 +108,8 @@ export function ThemeButtonStyleEditPanel({
     themePaletteColorValues(theme, previewPaletteId),
   )
   const defaultHtml = defaultElementHtml('button', values.id, elementVisual)
-  const fontOptions = theme.fonts.map((font) => ({
-    id: font.id,
-    label: font.name,
-    fontFamily: font.family,
-  }))
+  const previewFontUrl = snap.googleFontUrl
+  const fontOptions = mapThemeFontTokenOptions(theme.fonts, t('textPreviewSample'))
   const paletteOptions = themePaletteSelectOptions(theme)
   const missingTokenLabel = t('themeTokenMissing')
   const withTokenFallback = (options: ButtonStyleBasicSettingsOption[], id: string) =>
@@ -174,6 +177,8 @@ export function ThemeButtonStyleEditPanel({
     <ButtonStyleBasicSettingsFields
       mode="edit"
       {...basicFieldProps}
+      fontPickerOpen={fontPickerOpen}
+      onFontPickerOpenChange={onFontPickerOpenChange}
       onChange={(next) => {
         const nextStylePaletteId = storedPaletteOverride(themePaletteId, next.styleColorPaletteId)
         const nextStyleEffective = stylePaletteId(theme, nextStylePaletteId)
@@ -235,21 +240,25 @@ export function ThemeButtonStyleEditPanel({
       visual={elementVisual}
       onCustomizationChange={(next) => onDraftChange({ ...values, customization: next }, labelStyle)}
       preview={
-        <WebsiteElementCustomizationPreview
-          scopeId={values.id}
-          kind="button"
-          customization={customization}
-          placeholders={{ label: previewLabel }}
-          defaultHtml={defaultHtml}
-          visual={elementVisual}
-          baseStyle={previewBaseStyle}
-          className="inline-flex"
-          fallback={
-            <span className="inline-flex items-center justify-center px-4 py-2">
-              {previewLabel}
-            </span>
-          }
-        />
+        <>
+          <WebsitePreviewFontLinks urls={[previewFontUrl]} />
+          <WebsiteElementCustomizationPreview
+            key={`${values.id}-${previewLabelStyle.fontId}-${textColorIndex}-${values.backgroundColorIndex}-${snap.fontSize}`}
+            scopeId={values.id}
+            kind="button"
+            customization={customization}
+            placeholders={{ label: previewLabel }}
+            defaultHtml={defaultHtml}
+            visual={elementVisual}
+            baseStyle={previewBaseStyle}
+            className="inline-flex"
+            fallback={
+              <span className="inline-flex items-center justify-center px-4 py-2">
+                {previewLabel}
+              </span>
+            }
+          />
+        </>
       }
       general={general}
       generalView={generalView}

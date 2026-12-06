@@ -3,9 +3,12 @@ export { buttonVariants } from './components/button-variants'
 export type { ButtonProps } from './components/Button'
 export {
   Input,
+  inputControlSurfaceClassName,
   inputFocusRingClassName,
   inputGroupFocusRingClassName,
   inputInGroupFieldClassName,
+  inputSharedClassName,
+  numberInputChromeClassName,
 } from './components/Input'
 export type { InputProps } from './components/Input'
 export { InputGroup, InputGroupText, InputGroupIcon } from './components/InputGroup'
@@ -20,6 +23,8 @@ export type { PaletteColorSelectProps, PaletteColorSelectValue } from './compone
 export { normalizeHexColor, isValidHexColor } from './lib/normalizeHexColor'
 export { PasswordInput } from './components/PasswordInput'
 export type { PasswordInputProps } from './components/PasswordInput'
+export { NumberInput } from './components/NumberInput'
+export type { NumberInputProps } from './components/NumberInput'
 export { SearchInput } from './components/SearchInput'
 export type { SearchInputProps } from './components/SearchInput'
 export { ListAddButton } from './components/ListAddButton'
@@ -195,7 +200,12 @@ export {
   FIXED_APP_COLOR_SWATCHES,
 } from './lib/fixedAppColors'
 export type { FixedAppColorId } from './lib/fixedAppColors'
+export {
+  interactiveHoverClassName,
+  navItemActiveClassName,
+} from './lib/selectionStyles'
 export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor } from './components/Popover'
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from './components/Tooltip'
 export { popoverPointerBeforeClassName } from './lib/menuPanel'
 export { Calendar } from './components/Calendar'
 export { DatePicker } from './components/DatePicker'

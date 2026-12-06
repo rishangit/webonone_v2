@@ -22,7 +22,9 @@ import {
   websiteTextLibraryCreateActions,
   websiteTextLibraryUpdateActions,
 } from '../store'
-import type { WebsiteTextLibraryItem } from '../types'
+import { fallbackTextSize, resolveFontSize } from '../document/theme'
+import { WEBSITE_BREAKPOINTS, type WebsiteBreakpoint, type WebsiteTextLibraryItem } from '../types'
+import { defaultSizeByBreakpoint } from './theme-editor/textStyleDefaults'
 import {
   flattenColorLibraryPalettes,
   formatPaletteScopedColorLabel,
@@ -43,8 +45,11 @@ import {
   normalizeWebsiteElementCustomization,
   withPaletteColors,
 } from '../utils/websiteElementCustomization'
+import { mapThemeFontTokenOptions } from './theme-editor/fontTypeOptions'
+import { useWebsiteFontTypePicker } from '../hooks/useWebsiteFontTypePicker'
 import { TextStyleBasicSettingsFields } from './TextStyleBasicSettingsFields'
-import { WebsiteElementCustomizationPreview } from './WebsiteElementCustomizationPreview'
+import { WebsiteTextElementPreview } from './WebsiteTextElementPreview'
+import { WebsiteTextStylePreviewPane } from './WebsiteTextStylePreviewPane'
 import {
   WebsiteElementEditorTabs,
   type WebsiteElementEditorTab,
@@ -115,9 +120,12 @@ export function TextLibraryAddDialog({
   const [editFormHydrating, setEditFormHydrating] = useState(false)
   const generalTabLoading = catalogsPending || editFormHydrating
   const [size, setSize] = useState(16)
+  const [sizeByBreakpoint, setSizeByBreakpoint] = useState(() => defaultSizeByBreakpoint(16))
+  const [previewBreakpoint, setPreviewBreakpoint] = useState<WebsiteBreakpoint>('lg')
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({})
   const [customization, setCustomization] = useState(emptyWebsiteElementCustomization())
   const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>(initialTab ?? 'preview')
+  const [fontPickerOpen, setFontPickerOpen] = useState(false)
   const [draftId, setDraftId] = useState(() => nanoid())
   const scopeId = item?.id ?? draftId
   const title = isEdit ? t('editTextLibraryTitle') : t('addTextToLibraryTitle')
@@ -149,6 +157,7 @@ export function TextLibraryAddDialog({
     if (!open) {
       editSessionRef.current = null
       setEditFormHydrating(false)
+      setFontPickerOpen(false)
       return
     }
 
@@ -168,6 +177,8 @@ export function TextLibraryAddDialog({
       setFontColorPaletteId(hydrated.fontColorPaletteId)
       setColorOptionId(hydrated.colorOptionId)
       setSize(hydrated.size)
+      setSizeByBreakpoint(hydrated.sizeByBreakpoint)
+      setPreviewBreakpoint('lg')
       setEditFormHydrating(false)
     } else {
       setEditFormHydrating(Boolean(item))
@@ -178,6 +189,10 @@ export function TextLibraryAddDialog({
       setFontColorPaletteId('')
       setColorOptionId('')
       setSize(next?.size ?? 16)
+      setSizeByBreakpoint(
+        next?.sizeByBreakpoint ? { ...defaultSizeByBreakpoint(next.size), ...next.sizeByBreakpoint } : defaultSizeByBreakpoint(next?.size ?? 16),
+      )
+      setPreviewBreakpoint('lg')
     }
     setCustomization(
       next ? normalizeWebsiteElementCustomization(next.customization) : emptyWebsiteElementCustomization(),
@@ -222,6 +237,7 @@ export function TextLibraryAddDialog({
     setFontColorPaletteId(hydrated.fontColorPaletteId)
     setColorOptionId(hydrated.colorOptionId)
     setSize(hydrated.size)
+    setSizeByBreakpoint(hydrated.sizeByBreakpoint)
     setEditFormHydrating(false)
   }, [
     colorOptionId,
@@ -289,9 +305,13 @@ export function TextLibraryAddDialog({
       defaultElementHtml('text', scopeId, {
         color: color.value,
         fontFamily: font.family,
-        fontSize: size,
+        fontSize: resolveFontSize({ size, sizeByBreakpoint }, previewBreakpoint),
       }),
       scopeId,
+    )
+    const savedSize = fallbackTextSize(sizeByBreakpoint)
+    const hasDistinctBreakpointSizes = WEBSITE_BREAKPOINTS.some(
+      (breakpoint) => sizeByBreakpoint[breakpoint] !== savedSize,
     )
     const parsed = createTextLibrarySchema.safeParse({
       name: name.trim(),
@@ -302,7 +322,8 @@ export function TextLibraryAddDialog({
         family: font.family,
         colorName: `${color.paletteName} (${t('paletteColorSlot', { index: color.slot })})`,
         colorValue: color.value,
-        size,
+        size: savedSize,
+        ...(hasDistinctBreakpointSizes ? { sizeByBreakpoint } : {}),
         ...(hasElementCustomization(finalizedCustomization) ? { customization: finalizedCustomization } : {}),
       },
     })
@@ -327,20 +348,35 @@ export function TextLibraryAddDialog({
   const previewSample = t('textPreviewSample')
   const font = fonts.items.find((entry) => entry.id === fontId)
   const color = colorOptions.find((entry) => entry.optionId === colorOptionId)
+  const previewFontSize = resolveFontSize({ size, sizeByBreakpoint }, previewBreakpoint)
   const previewBaseStyle = {
-    fontFamily: font?.family ?? 'inherit',
-    fontSize: size,
+    ...themeFontFamilyStyle(font?.family ?? ''),
+    fontSize: previewFontSize,
     color: color?.value ?? '#111827',
   }
   const elementVisual = withPaletteColors(
     {
       color: previewBaseStyle.color,
-      fontFamily: previewBaseStyle.fontFamily,
+      fontFamily: themeFontFamilyStyle(font?.family ?? '')?.fontFamily ?? font?.family ?? 'inherit',
       fontSize: previewBaseStyle.fontSize,
     },
     libraryPreviewPaletteValues(colors.items, colorOptions, [colorOptionId]),
   )
   const defaultHtml = defaultElementHtml('text', scopeId, elementVisual)
+  const libraryFontOptions = mapThemeFontTokenOptions(
+    usableLibraryItems(fonts.items, [fontId]),
+    previewSample,
+  )
+  const { fontPickerDialog } = useWebsiteFontTypePicker({
+    chrome,
+    open: fontPickerOpen,
+    onOpenChange: setFontPickerOpen,
+    value: fontId,
+    options: libraryFontOptions,
+    allowNone: false,
+    onChange: setFontId,
+    peerDialogRequestId: dialogRequestId,
+  })
 
   const generalFields = generalTabLoading ? (
     <LoadingState label={t('loadingTextLibrary')} />
@@ -362,6 +398,7 @@ export function TextLibraryAddDialog({
         fontColorPaletteId,
         colorId: colorOptionId,
         size,
+        sizeByBreakpoint,
       }}
       styleDefaultPaletteId={libraryStyleDefaultPaletteId}
       stylePaletteNoneLabel={tc('none')}
@@ -373,6 +410,8 @@ export function TextLibraryAddDialog({
       onRemapColorForPalette={({ toPaletteId, colorId }) =>
         remapLibraryColorOptionId(colorOptions, toPaletteId, colorId)
       }
+      fontPickerOpen={fontPickerOpen}
+      onFontPickerOpenChange={setFontPickerOpen}
       onChange={(next) => {
         const previousStyleEffective = libraryStyleEffectivePaletteId
         const nextStyleEffective = next.styleColorPaletteId.trim() || libraryStyleDefaultPaletteId
@@ -394,19 +433,27 @@ export function TextLibraryAddDialog({
           setColorOptionId(next.colorId)
         }
         setSize(next.size)
+        setSizeByBreakpoint(
+          next.sizeByBreakpoint
+            ? { ...defaultSizeByBreakpoint(next.size), ...next.sizeByBreakpoint }
+            : defaultSizeByBreakpoint(next.size),
+        )
       }}
       fieldErrors={{
         name: fieldErrors.name,
         fontId: fieldErrors.fontId,
         colorId: fieldErrors.colorId,
         size: fieldErrors.size ?? fieldErrors['definition.size'],
+        ...Object.fromEntries(
+          WEBSITE_BREAKPOINTS.map((breakpoint) => [
+            `sizeByBreakpoint.${breakpoint}`,
+            fieldErrors[`definition.sizeByBreakpoint.${breakpoint}`] ??
+              fieldErrors[`sizeByBreakpoint.${breakpoint}`],
+          ]),
+        ),
       }}
       extraError={fieldErrors.library}
-      fontOptions={usableLibraryItems(fonts.items, [fontId]).map((fontItem) => ({
-        id: fontItem.id,
-        label: fontItem.name,
-        fontFamily: fontItem.family,
-      }))}
+      fontOptions={libraryFontOptions}
       paletteOptions={libraryPaletteOptions}
       colorOptions={libraryColorFieldOptions}
       fontPlaceholder={t('pickFontRequired')}
@@ -426,52 +473,62 @@ export function TextLibraryAddDialog({
       visual={elementVisual}
       onCustomizationChange={setCustomization}
       preview={
-        <WebsiteElementCustomizationPreview
-          scopeId={scopeId}
-          kind="text"
-          customization={customization}
-          placeholders={{ content: previewSample }}
-          defaultHtml={defaultHtml}
-          visual={elementVisual}
-          baseStyle={previewBaseStyle}
-          className="min-h-[2rem] whitespace-pre-wrap"
-          fallback={
-            <p className="truncate" style={{ ...previewBaseStyle, ...themeFontFamilyStyle(font?.family ?? '') }}>
-              {previewSample}
-            </p>
-          }
-        />
+        <WebsiteTextStylePreviewPane
+          previewBreakpoint={previewBreakpoint}
+          onPreviewBreakpointChange={setPreviewBreakpoint}
+        >
+          <WebsiteTextElementPreview
+            scopeId={scopeId}
+            customization={customization}
+            defaultHtml={defaultHtml}
+            visual={elementVisual}
+            baseStyle={previewBaseStyle}
+            previewSample={previewSample}
+            remountKey={`${scopeId}-${fontId}-${colorOptionId}-${previewFontSize}-${previewBreakpoint}`}
+            fontStylesheetUrl={font?.googleFontUrl}
+            fontFamily={font?.family}
+          />
+        </WebsiteTextStylePreviewPane>
       }
       general={generalFields}
     />
   )
 
   if (chrome === 'embed-page') {
-    return <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+    return (
+      <>
+        <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+        {fontPickerDialog}
+      </>
+    )
   }
   if (isHosted) return null
 
   return (
-    <CustomDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      description={description}
-      sizeWidth={WEBSITE_PAGE_DIALOG_SIZE.sizeWidth}
-      sizeHeight={WEBSITE_PAGE_DIALOG_SIZE.sizeHeight}
-      footer={
-        <>
-          <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onOpenChange(false)}>
-            {tc('cancel')}
-          </Button>
-          <Button type="button" className="h-10 px-4" onClick={submit} disabled={saving}>
-            <Save className="mr-2 h-4 w-4" aria-hidden />
-            {saving ? (isEdit ? t('saving') : t('creating')) : tc('save')}
-          </Button>
-        </>
-      }
-    >
-      {body}
-    </CustomDialog>
+    <>
+      <CustomDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        description={description}
+        sizeWidth={WEBSITE_PAGE_DIALOG_SIZE.sizeWidth}
+        sizeHeight={WEBSITE_PAGE_DIALOG_SIZE.sizeHeight}
+        nestedDismissGuard={fontPickerOpen}
+        footer={
+          <>
+            <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onOpenChange(false)}>
+              {tc('cancel')}
+            </Button>
+            <Button type="button" className="h-10 px-4" onClick={submit} disabled={saving}>
+              <Save className="mr-2 h-4 w-4" aria-hidden />
+              {saving ? (isEdit ? t('saving') : t('creating')) : tc('save')}
+            </Button>
+          </>
+        }
+      >
+        {body}
+      </CustomDialog>
+      {fontPickerDialog}
+    </>
   )
 }

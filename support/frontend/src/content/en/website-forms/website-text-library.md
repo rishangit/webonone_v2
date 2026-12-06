@@ -15,7 +15,7 @@ Super Admin maintains the **shared text library**. Company admins pick from it w
 2. Open **Website** → **Texts**.
 3. Click a row, or use the three-dot menu → **Edit**, to open the text detail page.
 
-The detail page shows **Preview**, **Basic settings**, **HTML**, **Styles**, and **Scripts**. The preview updates as those tabs change. **Basic settings** use the same color controls as a library button: a **color palette**, then a **font color** from that palette, plus style name, font type, and size.
+The detail page shows **Preview**, **Basic settings**, **HTML**, **Styles**, and **Scripts**. The preview updates as those tabs change. **Basic settings** use the same color controls as a library button: a **color palette**, then a **font color** from that palette, plus style name, **font type** (opens a dialog listing theme fonts with a preview in each row), and size.
 
 ## Edit a text style
 

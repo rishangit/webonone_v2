@@ -57,6 +57,7 @@ function ListAddonRenderer({
   onDeleteTemplateAddon,
   onAddChild,
   onNavigatePage,
+  onApplyToOtherScreens,
 }: AddonRenderProps) {
   const { t } = useTranslation('website')
   const listProps = addon.type === 'list' ? addon.props : null
@@ -173,6 +174,7 @@ function ListAddonRenderer({
               onDeleteTemplateAddon={isAuthoringSlot ? onDeleteTemplateAddon : undefined}
               onAddChild={isAuthoringSlot ? onAddChild : undefined}
               onNavigatePage={onNavigatePage}
+              onApplyToOtherScreens={isAuthoringSlot ? onApplyToOtherScreens : undefined}
             />
           </div>
         )

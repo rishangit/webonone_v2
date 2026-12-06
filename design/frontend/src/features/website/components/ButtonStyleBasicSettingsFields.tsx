@@ -4,6 +4,7 @@ import {
   Form,
   FormField,
   Input,
+  NumberInput,
   PaletteColorSelect,
   ReadOnlyField,
 } from '@webonone/ui-kit'
@@ -83,7 +84,6 @@ export function ButtonStyleBasicSettingsFields({
   colorOptions,
   styleDefaultPaletteId = '',
   idPrefix,
-  allowNone = false,
   noneLabel,
   stylePaletteNoneLabel,
   perColorPaletteNoneLabel,
@@ -91,6 +91,8 @@ export function ButtonStyleBasicSettingsFields({
   colorPlaceholder,
   getColorOptionsForPalette,
   onRemapColorForPalette,
+  fontPickerOpen,
+  onFontPickerOpenChange,
 }: {
   mode: 'edit' | 'view'
   values: ButtonStyleBasicSettingsValues
@@ -103,7 +105,6 @@ export function ButtonStyleBasicSettingsFields({
   /** Effective palette when style default is empty (theme palette). */
   styleDefaultPaletteId?: string
   idPrefix: string
-  allowNone?: boolean
   noneLabel?: string
   /** Top style palette select (theme basic uses common “none”). */
   stylePaletteNoneLabel?: string
@@ -117,6 +118,8 @@ export function ButtonStyleBasicSettingsFields({
     toPaletteId: string
     colorId: string
   }) => string
+  fontPickerOpen?: boolean
+  onFontPickerOpenChange?: (open: boolean) => void
 }) {
   const { t } = useTranslation('website')
   const { t: tc } = useTranslation('common')
@@ -275,10 +278,11 @@ export function ButtonStyleBasicSettingsFields({
           id={`${idPrefix}-font`}
           value={values.fontId}
           options={fontOptions}
-          allowNone={allowNone}
           noneLabel={none}
           placeholder={fontPlaceholder}
           onChange={(fontId) => patch({ fontId })}
+          pickerOpen={fontPickerOpen ?? false}
+          onPickerOpenChange={onFontPickerOpenChange ?? (() => undefined)}
           aria-required
           aria-invalid={Boolean(fieldErrors.fontId)}
         />
@@ -358,33 +362,33 @@ export function ButtonStyleBasicSettingsFields({
 
       <div className="grid grid-cols-3 gap-3">
         <FormField label={t('textSize')} htmlFor={`${idPrefix}-size`} error={fieldErrors.textSize}>
-          <Input
+          <NumberInput
             id={`${idPrefix}-size`}
-            type="number"
             min={8}
             max={200}
+            emptyFallback={18}
             value={values.textSize}
-            onChange={(event) => patch({ textSize: Number(event.target.value) || 18 })}
+            onChange={(textSize) => patch({ textSize })}
           />
         </FormField>
         <FormField label={t('borderWidth')} htmlFor={`${idPrefix}-border-width`} error={fieldErrors.borderWidth}>
-          <Input
+          <NumberInput
             id={`${idPrefix}-border-width`}
-            type="number"
             min={0}
             max={16}
+            emptyFallback={0}
             value={values.borderWidth}
-            onChange={(event) => patch({ borderWidth: Number(event.target.value) || 0 })}
+            onChange={(borderWidth) => patch({ borderWidth })}
           />
         </FormField>
         <FormField label={t('radius')} htmlFor={`${idPrefix}-radius`} error={fieldErrors.radius}>
-          <Input
+          <NumberInput
             id={`${idPrefix}-radius`}
-            type="number"
             min={0}
             max={999}
+            emptyFallback={0}
             value={values.radius}
-            onChange={(event) => patch({ radius: Number(event.target.value) || 0 })}
+            onChange={(radius) => patch({ radius })}
           />
         </FormField>
       </div>

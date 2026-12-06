@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Menu, MessageCircle, X } from 'lucide-react'
@@ -7,8 +7,10 @@ import {
   AlertDescription,
   Button,
   cn,
-  SegmentedSwitch,
-  SegmentedSwitchItem,
+  SHELL_SLIDE_HOST_ID,
+  shellChromeBodyClassName,
+  shellChromeRootClassName,
+  shellSlideHostClassName,
   useToast,
 } from '@webonone/ui-kit'
 import { resolvePlatformEmbedParentOrigin, sendPlatformNavigate } from '@webonone/platform-embed'
@@ -20,11 +22,15 @@ import { websiteFootersActions, websiteHeadersActions, websiteLayoutsActions, we
 import { websiteApi } from '../api'
 import { ContentTree } from '../components/ContentTree'
 import { DesignerAssistantPanel } from '../components/DesignerAssistantPanel'
+import { WebsiteDesignerSaveStatus, type DesignerSaveUiState } from '../components/WebsiteDesignerSaveStatus'
+import { WebsiteDesignerToolbar } from '../components/WebsiteDesignerToolbar'
 import { applyCanvasOperations } from '../document/applyCanvas'
+import { applyDesignerSelectionToBreakpoints } from '../document/breakpointSettings'
 import { DesignerCanvas } from '../components/DesignerCanvas'
 import { ContentContainerSettingsDialog } from '../components/ContentContainerSettingsDialog'
 import { ContentBlockSettingsDialog } from '../components/ContentBlockSettingsDialog'
 import { AddonSettingsDialog } from '../components/AddonSettingsDialog'
+import { ApplyToOtherScreensDialog } from '../components/ApplyToOtherScreensDialog'
 import { WebsitePresetDialog } from '../components/WebsiteEntityDialogs'
 import { usableLibraryItems } from '../components/WebsitePublishStatus'
 import {
@@ -77,7 +83,7 @@ import {
   updateAddon,
   updateBlockById,
 } from '../document/mutate'
-import { emptyWebsiteDocument, MAX_SLIDER_DATA_ITEMS, WEBSITE_BREAKPOINTS, WEBSITE_CANVAS_WIDTH } from '../types'
+import { emptyWebsiteDocument, MAX_SLIDER_DATA_ITEMS, WEBSITE_CANVAS_WIDTH } from '../types'
 import type {
   DesignerMode,
   DesignerSelection,
@@ -132,6 +138,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
   const [treeHover, setTreeHover] = useState<DesignerSelection | null>(null)
   const dirty = JSON.stringify(document) !== saved || rootPaletteId !== savedPaletteId
   const [containerSettingsOpen, setContainerSettingsOpen] = useState(false)
+  const [applyToScreensOpen, setApplyToScreensOpen] = useState(false)
   const [blockSettings, setBlockSettings] = useState<{
     blockId: string
     /** When editing a content element inside a slider preset snapshot. */
@@ -423,23 +430,41 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable host callbacks; row id derived from document
   }, [addonSettings, document])
 
-  if (embedParentOrigin) return null
-  if (!accessToken) return <Navigate to="/login" replace />
-  if (!id) return <Navigate to="/website/pages" replace />
-
-  function save() {
-    if (!id) return
-    const next = snapshotDocument(document, theme ?? null)
+  const persistDesignerDocument = useCallback(() => {
+    if (!id || !canManage) return
+    const next = snapshotDocument(documentRef.current, theme ?? null)
     const body = { document: next, colorPaletteId: rootPaletteId }
+    if (JSON.stringify(next) !== JSON.stringify(documentRef.current)) {
+      setDocument(next)
+    }
     if (kind === 'pages') dispatch(websitePagesActions.saveDetailRequested({ id, body }))
     if (kind === 'headers') dispatch(websiteHeadersActions.saveDetailRequested({ id, body }))
     if (kind === 'footers') dispatch(websiteFootersActions.saveDetailRequested({ id, body }))
     if (kind === 'presets') dispatch(websitePresetsActions.saveDetailRequested({ id, body }))
-    setDocument(next)
+  }, [canManage, dispatch, id, kind, rootPaletteId, theme])
+
+  useEffect(() => {
+    if (!id || !canManage || !dirty) return
+    if (feature.detailStatus === 'saving') return
+    const timer = window.setTimeout(() => {
+      persistDesignerDocument()
+    }, 1200)
+    return () => window.clearTimeout(timer)
+  }, [canManage, dirty, document, feature.detailStatus, id, persistDesignerDocument, rootPaletteId])
+
+  const prevDetailStatusRef = useRef(feature.detailStatus)
+  useEffect(() => {
+    const previous = prevDetailStatusRef.current
+    prevDetailStatusRef.current = feature.detailStatus
+    if (previous !== 'saving' || feature.detailStatus !== 'idle' || feature.detail?.id !== id) return
+    const next = snapshotDocument(documentRef.current, theme ?? null)
     setSaved(JSON.stringify(next))
     setSavedPaletteId(rootPaletteId)
-    toast({ title: t('saved') })
-  }
+  }, [feature.detail?.id, feature.detailStatus, id, rootPaletteId, theme])
+
+  if (embedParentOrigin) return null
+  if (!accessToken) return <Navigate to="/login" replace />
+  if (!id) return <Navigate to="/website/pages" replace />
 
   function handleAddBlock() {
     const sliderTarget = resolveSliderChildTarget()
@@ -455,7 +480,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
       return
     }
     const parentId = selection.kind === 'block' ? selection.blockId : null
-    const next = addBlock(document, parentId)
+    const next = addBlock(document, parentId, breakpoint)
     let newId: string | undefined
     if (parentId) {
       const parent = findBlock(next, parentId)
@@ -531,7 +556,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
     }
     const blockId = selectedBlockIdForAddon()
     if (!blockId) {
-      const withBlock = addBlock(document)
+      const withBlock = addBlock(document, null, breakpoint)
       const newId = withBlock.blocks.at(-1)?.id
       if (newId) {
         setDocument(addAddon(withBlock, newId, type))
@@ -649,6 +674,17 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
         direction,
       ),
     )
+  }
+
+  function handleOpenApplyToOtherScreens() {
+    if (selection.kind === 'container') return
+    setApplyToScreensOpen(true)
+  }
+
+  function handleApplyToOtherScreens(targets: WebsiteBreakpoint[]) {
+    if (selection.kind === 'container') return
+    setDocument(applyDesignerSelectionToBreakpoints(document, selection, breakpoint, targets))
+    toast({ title: t('applyToOtherScreensApplied') })
   }
 
   function handleDuplicateSelection() {
@@ -861,8 +897,17 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
     setTreeOpen(false)
   }
 
+  const designerSaveUiState: DesignerSaveUiState =
+    feature.detailStatus === 'error'
+      ? 'error'
+      : feature.detailStatus === 'saving'
+        ? 'saving'
+        : dirty
+          ? 'pending'
+          : 'saved'
+
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+    <div className={cn('flex h-full min-h-0 flex-col overflow-hidden', shellChromeRootClassName)}>
       {fontUrls.map((url) => (
         <link key={url} rel="stylesheet" href={url} />
       ))}
@@ -884,90 +929,61 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
             {name ?? t('designer')}
           </h1>
           <WebsiteLibrarySourceTag sourceLibraryId={sourceLibraryId} />
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scrollbar-themed">
-            <div className="flex shrink-0 items-center gap-2">
-              <SegmentedSwitch
-                value={mode}
-                onValueChange={(value) => {
-                  setMode(value as DesignerMode)
-                }}
+          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
+            {kind === 'pages' && pagesState.detail?.companyId ? (
+              <Button
+                type="button"
                 size="sm"
-                className="shrink-0"
-                aria-label={t('designerMode')}
+                variant="outline"
+                className="shrink-0 whitespace-nowrap"
+                onClick={() =>
+                  window.open(
+                    websiteLiveUrl(liveOrigin, pagesState.detail!.companyId, pagesState.detail!.path),
+                    '_blank',
+                    'noopener',
+                  )
+                }
               >
-                <SegmentedSwitchItem value="visual">{t('visual')}</SegmentedSwitchItem>
-                <SegmentedSwitchItem value="edit">{t('edit')}</SegmentedSwitchItem>
-              </SegmentedSwitch>
-              {mode === 'edit' ? (
-                <Button type="button" size="sm" variant="outline" onClick={handleAddBlock} disabled={!canManage}>
-                  {t('addBlock')}
-                </Button>
-              ) : null}
-              {kind === 'pages' && pagesState.detail?.companyId ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    window.open(
-                      websiteLiveUrl(liveOrigin, pagesState.detail!.companyId, pagesState.detail!.path),
-                      '_blank',
-                      'noopener',
-                    )
-                  }
-                >
-                  {t('preview')}
-                </Button>
-              ) : null}
-            </div>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {canManage ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className={cn('h-9 w-9 shrink-0', assistantOpen && 'border-primary text-primary')}
-                  aria-label={t('designerAssistant.open')}
-                  aria-pressed={assistantOpen}
-                  onClick={() => setAssistantOpen((open) => !open)}
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden />
-                </Button>
-              ) : null}
-              <SegmentedSwitch
-                value={breakpoint}
-                onValueChange={(value) => setBreakpoint(value as WebsiteBreakpoint)}
+                {t('preview')}
+              </Button>
+            ) : null}
+            {canManage ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className={cn('h-9 w-9 shrink-0', assistantOpen && 'border-primary text-primary')}
+                aria-label={t('designerAssistant.open')}
+                aria-pressed={assistantOpen}
+                onClick={() => setAssistantOpen((open) => !open)}
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden />
+              </Button>
+            ) : null}
+            {canManage && sourceLibraryId && id ? (
+              <WebsiteLibraryDownloadUpdateButton
                 size="sm"
-                className="shrink-0"
-                aria-label={t('breakpoint')}
-              >
-                {WEBSITE_BREAKPOINTS.map((item) => (
-                  <SegmentedSwitchItem key={item} value={item} className="px-2.5 text-xs">
-                    {item}
-                  </SegmentedSwitchItem>
-                ))}
-              </SegmentedSwitch>
-              {canManage && sourceLibraryId && id ? (
-                <WebsiteLibraryDownloadUpdateButton
-                  size="sm"
-                  disabled={revert.reverting}
-                  onClick={() => revert.ask({ kind, id, name: name ?? t('designer') })}
-                />
-              ) : null}
-              {canManage ? (
-                <Button type="button" size="sm" onClick={save} disabled={feature.detailStatus === 'saving'}>
-                  {feature.detailStatus === 'saving' ? t('saving') : t('save')}
-                </Button>
-              ) : null}
-            </div>
+                disabled={revert.reverting}
+                onClick={() => revert.ask({ kind, id, name: name ?? t('designer') })}
+              />
+            ) : null}
+            {canManage ? (
+              <WebsiteDesignerSaveStatus state={designerSaveUiState} errorMessage={feature.detailError} />
+            ) : null}
           </div>
         </div>
       </header>
-      <div className="relative flex min-h-0 flex-1">
+      <div
+        className={cn(
+          'app-shell-body relative flex min-h-0 flex-1',
+          shellChromeBodyClassName,
+          treeOpen && mode === 'edit' && 'max-md:app-shell-body--mobile-nav-open',
+        )}
+      >
         {mode === 'edit' && treeOpen ? (
           <button
             type="button"
-            className="fixed inset-0 top-14 z-30 bg-black/50 md:hidden"
+            className="app-shell-mobile-nav-overlay bg-black/50 md:hidden"
             aria-label={t('closeContentTree')}
             onClick={() => setTreeOpen(false)}
           />
@@ -976,9 +992,11 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
           <aside
             id="website-content-tree"
             className={cn(
-              'shell-glass z-40 flex w-64 shrink-0 flex-col border-r transition-transform duration-200',
-              'fixed bottom-0 left-0 top-14 md:static md:z-auto md:h-auto md:translate-x-0',
-              treeOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+              'app-shell-sidebar shell-glass z-40 flex w-64 shrink-0 flex-col border-r transition-[transform] duration-200',
+              'max-md:app-shell-mobile-sidebar',
+              treeOpen ? 'max-md:z-40 max-md:app-shell-mobile-sidebar--open' : 'max-md:z-0',
+              treeOpen ? 'max-md:pointer-events-auto' : 'max-md:pointer-events-none',
+              'md:relative md:z-auto md:h-full md:max-h-full md:translate-x-0 md:self-stretch',
             )}
             aria-label={t('contentTree')}
           >
@@ -1093,7 +1111,19 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
             />
           </aside>
         ) : null}
-        <main className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-themed">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <WebsiteDesignerToolbar
+            mode={mode}
+            onModeChange={setMode}
+            breakpoint={breakpoint}
+            onBreakpointChange={setBreakpoint}
+            canManage={canManage}
+            onAddBlock={handleAddBlock}
+          />
+          <main
+            id="main-content"
+            className="relative min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-themed"
+          >
           {feature.detailError ? (
             <Alert variant="destructive" className="m-4">
               <AlertDescription>{feature.detailError}</AlertDescription>
@@ -1120,10 +1150,10 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
             onSelect={setSelection}
             onChangeDocument={setDocument}
             onResizeContainer={(height) =>
-              setDocument({
-                ...document,
-                container: writeContainerHeight(document.container, breakpoint, height),
-              })
+              setDocument((prev) => ({
+                ...prev,
+                container: writeContainerHeight(prev.container, breakpoint, height),
+              }))
             }
             onAddAddon={handleAddAddon}
             onAddPreset={handleAddPreset}
@@ -1131,6 +1161,9 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
             onLayer={handleLayer}
             onDeleteSelection={handleDeleteSelection}
             onDuplicateSelection={handleDuplicateSelection}
+            onApplyToOtherScreens={
+              canManage && selection.kind !== 'container' ? handleOpenApplyToOtherScreens : undefined
+            }
             onOpenBlockSettings={() => openBlockSettings()}
             onSaveAsPreset={() => {
               if (selection.kind === 'block' || selection.kind === 'addon') openSaveAsPreset(selection.blockId)
@@ -1178,7 +1211,9 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
               setSelection({ kind: 'addon', blockId: hostBlockId, addonId: sliderAddonId })
             }}
           />
-        </main>
+          </main>
+        </div>
+        <div id={SHELL_SLIDE_HOST_ID} className={shellSlideHostClassName} aria-hidden />
         {assistantOpen && id && canManage ? (
           <DesignerAssistantPanel
             kind={kind}
@@ -1357,6 +1392,12 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
           }
           setDocument(updateAddon(document, addonSettings.blockId, next))
         }}
+      />
+      <ApplyToOtherScreensDialog
+        open={applyToScreensOpen}
+        sourceBreakpoint={breakpoint}
+        onOpenChange={setApplyToScreensOpen}
+        onApply={handleApplyToOtherScreens}
       />
       <WebsitePresetDialog
         open={saveAsPresetBlockId !== null}

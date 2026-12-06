@@ -1,7 +1,7 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Box } from 'lucide-react'
-import { DropdownMenuItem, DropdownMenuSeparator, cn } from '@webonone/ui-kit'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@webonone/ui-kit'
 import { getAddonModuleByType } from '../../addons/registry'
 import {
   addonCollapseKey,
@@ -19,7 +19,15 @@ import {
 import { findBlockPath } from '../../document/blockTree'
 import type { DesignerSelection, WebsiteAddon, WebsiteBlock, WebsiteDocumentV1 } from '../../types'
 import { CopyCanvasElementToAiMenuItem } from '../CopyCanvasElementToAiMenuItem'
-import { ADDON_ICONS, TREE_NEST, TreeDropFrame, TreeExpandToggle, TreeNavRow, TreeRowMenu } from './treeUi'
+import {
+  ADDON_ICONS,
+  TREE_ROW_STACK_CLASS,
+  TreeDropFrame,
+  TreeExpandToggle,
+  TreeNavRow,
+  TreeRowLayout,
+  TreeRowMenu,
+} from './treeUi'
 import { readHostTemplate, type TemplateHostAddon } from '../../document/templateHost'
 
 export type TemplateTreeCallbacks = {
@@ -80,24 +88,27 @@ type TemplateTreeContext = TemplateTreeCallbacks & {
 export function SlideTemplateTreeBranch({
   slideTemplate,
   context,
+  depth,
 }: {
   slideTemplate: WebsiteBlock
   context: TemplateTreeContext
+  depth: number
 }) {
   const { legacyShellAddons, blocks } = listSlideTemplateTreeChildren(slideTemplate)
 
   return (
-    <div className={cn('mt-0.5 space-y-0.5', TREE_NEST)}>
+    <div className={TREE_ROW_STACK_CLASS}>
       {legacyShellAddons.map((shellAddon) => (
         <TemplateContextAddonTreeNode
           key={shellAddon.id}
           addon={shellAddon}
           parentTemplateBlockId={slideTemplate.id}
           context={context}
+          depth={depth}
         />
       ))}
       {blocks.map((child) => (
-        <TemplateBlockTreeNode key={child.id} block={child} depth={0} context={context} />
+        <TemplateBlockTreeNode key={child.id} block={child} depth={depth} context={context} />
       ))}
     </div>
   )
@@ -108,11 +119,13 @@ export function TemplateContextAddonTreeNode({
   addon,
   parentTemplateBlockId,
   context,
+  depth,
   collapseKeyPrefix = 'template-slider',
 }: {
   addon: WebsiteAddon
   parentTemplateBlockId: string
   context: TemplateTreeContext
+  depth: number
   collapseKeyPrefix?: string
 }) {
   const { t } = useTranslation('website')
@@ -160,21 +173,22 @@ export function TemplateContextAddonTreeNode({
   }, [addonSelected, collapseKey, hasTemplate, setCollapsed, slideTemplate, templateSelected])
 
   return (
-    <div>
-      <div className="flex items-center">
-        {hasTemplate ? (
-          <TreeExpandToggle
-            open={open}
-            expandLabel={t('expand')}
-            collapseLabel={t('collapse')}
-            onToggle={() => setCollapsed((current) => ({ ...current, [collapseKey]: !current[collapseKey] }))}
-          />
-        ) : (
-          <span className="w-4 shrink-0" aria-hidden />
-        )}
-        <div className="min-w-0 flex-1">
-          <TreeNavRow
-            treeId={`template-addon:${addon.id}`}
+    <div className={TREE_ROW_STACK_CLASS}>
+      <TreeRowLayout
+        depth={depth}
+        toggle={
+          hasTemplate ? (
+            <TreeExpandToggle
+              open={open}
+              expandLabel={t('expand')}
+              collapseLabel={t('collapse')}
+              onToggle={() => setCollapsed((current) => ({ ...current, [collapseKey]: !current[collapseKey] }))}
+            />
+          ) : undefined
+        }
+      >
+        <TreeNavRow
+          treeId={`template-addon:${addon.id}`}
             icon={AddonIcon}
             label={label}
             subtitle={typeLabel}
@@ -260,11 +274,10 @@ export function TemplateContextAddonTreeNode({
                 </TreeRowMenu>
               ) : null
             }
-          />
-        </div>
-      </div>
+        />
+      </TreeRowLayout>
       {open && hasTemplate && slideTemplate ? (
-        <SlideTemplateTreeBranch slideTemplate={slideTemplate} context={context} />
+        <SlideTemplateTreeBranch slideTemplate={slideTemplate} context={context} depth={depth + 1} />
       ) : null}
     </div>
   )
@@ -308,21 +321,22 @@ export function TemplateBlockTreeNode({
   const hasNesting = addons.length > 0 || children.length > 0
 
   return (
-    <div>
-      <div className="flex items-center">
-        {hasNesting ? (
-          <TreeExpandToggle
-            open={open}
-            expandLabel={t('expand')}
-            collapseLabel={t('collapse')}
-            onToggle={() => setCollapsed((current) => ({ ...current, [collapseKey]: !current[collapseKey] }))}
-          />
-        ) : (
-          <span className="w-4 shrink-0" aria-hidden />
-        )}
-        <div className="min-w-0 flex-1">
-          <TreeNavRow
-            treeId={`template-block:${block.id}`}
+    <div className={TREE_ROW_STACK_CLASS}>
+      <TreeRowLayout
+        depth={depth}
+        toggle={
+          hasNesting ? (
+            <TreeExpandToggle
+              open={open}
+              expandLabel={t('expand')}
+              collapseLabel={t('collapse')}
+              onToggle={() => setCollapsed((current) => ({ ...current, [collapseKey]: !current[collapseKey] }))}
+            />
+          ) : undefined
+        }
+      >
+        <TreeNavRow
+          treeId={`template-block:${block.id}`}
             icon={Box}
             label={elementTreeTitle(block.name, block.groupName?.trim() || t('block'))}
             subtitle={t('block')}
@@ -406,17 +420,17 @@ export function TemplateBlockTreeNode({
                 </TreeRowMenu>
               ) : null
             }
-          />
-        </div>
-      </div>
+        />
+      </TreeRowLayout>
       {open && hasNesting ? (
-        <div className={cn('mt-0.5 space-y-0.5', TREE_NEST)}>
+        <div className={TREE_ROW_STACK_CLASS}>
           {addons.map((addon) => (
             <TemplateContextAddonTreeNode
               key={addon.id}
               addon={addon}
               parentTemplateBlockId={block.id}
               context={context}
+              depth={depth + 1}
             />
           ))}
           {children.map((child) => (
@@ -434,6 +448,7 @@ export function PageSliderAddonTreeNode({
   addon,
   hostBlockId,
   addonIndex,
+  depth,
   context,
   drag,
   setDrag,
@@ -450,6 +465,7 @@ export function PageSliderAddonTreeNode({
   addon: TemplateHostAddon
   hostBlockId: string
   addonIndex: number
+  depth: number
   context: TemplateTreeContext
   drag: TreeDrag | null
   setDrag: (drag: TreeDrag | null) => void
@@ -532,24 +548,25 @@ export function PageSliderAddonTreeNode({
   }
 
   return (
-    <div>
+    <div className={TREE_ROW_STACK_CLASS}>
       <TreeDropFrame
         placement={rowPlacement === 'inside' ? null : rowPlacement}
         onDragHover={canManage && drag ? hoverAddon : undefined}
         onDrop={canManage && drag ? dropAddon : undefined}
       >
-      <div className="flex items-center">
-        {hasTemplate ? (
-          <TreeExpandToggle
-            open={open}
-            expandLabel={t('expand')}
-            collapseLabel={t('collapse')}
-            onToggle={() => setCollapsed((current) => ({ ...current, [collapseKey]: !current[collapseKey] }))}
-          />
-        ) : (
-          <span className="w-4 shrink-0" aria-hidden />
-        )}
-        <div className="min-w-0 flex-1">
+        <TreeRowLayout
+          depth={depth}
+          toggle={
+            hasTemplate ? (
+              <TreeExpandToggle
+                open={open}
+                expandLabel={t('expand')}
+                collapseLabel={t('collapse')}
+                onToggle={() => setCollapsed((current) => ({ ...current, [collapseKey]: !current[collapseKey] }))}
+              />
+            ) : undefined
+          }
+        >
           <TreeNavRow
             treeId={`addon:${addon.id}`}
             icon={AddonIcon}
@@ -607,11 +624,10 @@ export function PageSliderAddonTreeNode({
               ) : null
             }
           />
-        </div>
-      </div>
+        </TreeRowLayout>
       </TreeDropFrame>
       {open && hasTemplate && slideTemplate ? (
-        <SlideTemplateTreeBranch slideTemplate={slideTemplate} context={context} />
+        <SlideTemplateTreeBranch slideTemplate={slideTemplate} context={context} depth={depth + 1} />
       ) : null}
     </div>
   )

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { nanoid } from 'nanoid'
@@ -33,6 +33,8 @@ import {
 } from '../../utils/websiteElementCustomization'
 import { defaultSizeByBreakpoint } from './textStyleDefaults'
 import { ThemeStyleLibraryChoice, ThemeStyleLibraryList } from './ThemeStyleLibraryCreateShell'
+import { themeFontPickerOptions } from './fontTypeOptions'
+import { useWebsiteFontTypePicker } from '../../hooks/useWebsiteFontTypePicker'
 import { ThemeTextStyleEditPanel } from './ThemeTextStyleEditPanel'
 import type { WebsiteElementEditorTab } from '../WebsiteElementEditorTabs'
 import { themeFontFamilyStyle } from '../../utils/themeFontPreview'
@@ -79,9 +81,10 @@ export function ThemeTextStyleDialog({
   const [source, setSource] = useState<TextSource | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [values, setValues] = useState<WebsiteTextStyle>(emptyTextStyle(theme, initial))
-  const [previewBreakpoint, setPreviewBreakpoint] = useState<WebsiteBreakpoint>('lg')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>(initialTab ?? 'preview')
+  const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>(initialTab ?? 'general')
+  const [previewBreakpoint, setPreviewBreakpoint] = useState<WebsiteBreakpoint>('lg')
+  const [fontPickerOpen, setFontPickerOpen] = useState(false)
   const dialogRequestId =
     chrome === 'embed-page'
       ? (searchParams.get(PLATFORM_EMBED_QUERY.DIALOG_REQUEST_ID)?.trim() ?? null)
@@ -115,18 +118,21 @@ export function ThemeTextStyleDialog({
       return
     }
 
-    const sessionKey = `${theme.id}:${initial?.id ?? 'create'}:${initialTab ?? 'preview'}`
+    const sessionKey = `${theme.id}:${initial?.id ?? 'create'}:${initialTab ?? 'general'}`
     if (editSessionRef.current === sessionKey) return
     editSessionRef.current = sessionKey
 
     setValues(emptyTextStyle(theme, initial))
-    setPreviewBreakpoint('lg')
     setFieldErrors({})
     setChoice(null)
     setSource(null)
     setSelectedId(null)
-    setElementTab(initialTab ?? 'preview')
+    setElementTab(initialTab ?? 'general')
   }, [chrome, initial, initialTab, open, theme])
+
+  useEffect(() => {
+    if (!open) setFontPickerOpen(false)
+  }, [open])
 
   useEffect(() => {
     if (isEdit || source !== 'library' || (!open && chrome === 'dialog')) return
@@ -163,7 +169,7 @@ export function ThemeTextStyleDialog({
 
   function submit() {
     if (isEdit) {
-      const snap = resolveTextStyle(theme, values, previewBreakpoint)
+      const snap = resolveTextStyle(theme, values, 'lg')
       const customization = finalizeElementCustomization(
         normalizeWebsiteElementCustomization(values.customization),
         defaultElementHtml('text', values.id, {
@@ -201,7 +207,7 @@ export function ThemeTextStyleDialog({
 
     if (source !== 'custom') return
 
-    const snap = resolveTextStyle(theme, values, previewBreakpoint)
+    const snap = resolveTextStyle(theme, values, 'lg')
     const customization = finalizeElementCustomization(
       normalizeWebsiteElementCustomization(values.customization),
       defaultElementHtml('text', values.id, {
@@ -239,6 +245,23 @@ export function ThemeTextStyleDialog({
     onSecondary: backToChoice,
   })
 
+  const previewSample = t('textPreviewSample')
+  const fontPickerOptions = useMemo(
+    () => themeFontPickerOptions(theme.fonts, values.fontId, previewSample, t('themeTokenMissing')),
+    [previewSample, t, theme.fonts, values.fontId],
+  )
+  const { fontPickerDialog } = useWebsiteFontTypePicker({
+    chrome,
+    open: fontPickerOpen,
+    onOpenChange: setFontPickerOpen,
+    value: values.fontId,
+    options: fontPickerOptions,
+    allowNone: true,
+    noneLabel: tc('none'),
+    onChange: (fontId) => setValues((current) => ({ ...current, fontId })),
+    peerDialogRequestId: dialogRequestId,
+  })
+
   const customBody = (
     <ThemeTextStyleEditPanel
       theme={theme}
@@ -249,6 +272,8 @@ export function ThemeTextStyleDialog({
       onElementTabChange={setElementTab}
       previewBreakpoint={previewBreakpoint}
       onPreviewBreakpointChange={setPreviewBreakpoint}
+      fontPickerOpen={fontPickerOpen}
+      onFontPickerOpenChange={setFontPickerOpen}
     />
   )
 
@@ -296,42 +321,51 @@ export function ThemeTextStyleDialog({
         : customBody
 
   if (chrome === 'embed-page') {
-    return <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+    return (
+      <>
+        <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+        {fontPickerDialog}
+      </>
+    )
   }
   if (isHosted) return null
 
   return (
-    <CustomDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={isEdit ? t('editTextStyleTitle') : t('createTextStyleTitle')}
-      description={isEdit ? undefined : t('createTextStyleDescription')}
-      sizeWidth={dialogSize.sizeWidth}
-      sizeHeight={dialogSize.sizeHeight}
-      footer={
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 px-4"
-            onClick={() => {
-              if (!isEdit && source !== null) {
-                backToChoice()
-                return
-              }
-              onOpenChange(false)
-            }}
-          >
-            {!isEdit && source !== null ? tc('previous') : tc('cancel')}
-          </Button>
-          <Button type="button" className={cn('h-10 px-4')} onClick={handlePrimary}>
-            {isEdit ? tc('save') : choosing ? tc('next') : t('create')}
-          </Button>
-        </>
-      }
-    >
-      {body}
-    </CustomDialog>
+    <>
+      <CustomDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={isEdit ? t('editTextStyleTitle') : t('createTextStyleTitle')}
+        description={isEdit ? undefined : t('createTextStyleDescription')}
+        sizeWidth={dialogSize.sizeWidth}
+        sizeHeight={dialogSize.sizeHeight}
+        nestedDismissGuard={fontPickerOpen}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 px-4"
+              onClick={() => {
+                if (!isEdit && source !== null) {
+                  backToChoice()
+                  return
+                }
+                onOpenChange(false)
+              }}
+            >
+              {!isEdit && source !== null ? tc('previous') : tc('cancel')}
+            </Button>
+            <Button type="button" className={cn('h-10 px-4')} onClick={handlePrimary}>
+              {isEdit ? tc('save') : choosing ? tc('next') : t('create')}
+            </Button>
+          </>
+        }
+      >
+        {body}
+      </CustomDialog>
+      {fontPickerDialog}
+    </>
   )
 }
 

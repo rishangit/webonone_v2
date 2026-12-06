@@ -66,6 +66,7 @@ function SliderAddonRenderer({
   onDeleteTemplateAddon,
   onAddChild,
   onNavigatePage,
+  onApplyToOtherScreens,
 }: AddonRenderProps) {
   const { t } = useTranslation('website')
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -236,6 +237,7 @@ function SliderAddonRenderer({
                   onDeleteTemplateAddon={isAuthoringSlot ? onDeleteTemplateAddon : undefined}
                   onAddChild={isAuthoringSlot ? onAddChild : undefined}
                   onNavigatePage={onNavigatePage}
+                  onApplyToOtherScreens={isAuthoringSlot ? onApplyToOtherScreens : undefined}
                 />
               </div>
             )

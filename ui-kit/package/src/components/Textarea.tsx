@@ -1,5 +1,11 @@
 import * as React from 'react'
 import { cn } from '../lib/utils'
+import {
+  inputControlSurfaceClassName,
+  inputFocusRingClassName,
+  inputInvalidClassName,
+  inputSharedClassName,
+} from './Input'
 import { AiAssistIconButton, useFieldAiAssist } from './useFieldAiAssist'
 
 export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
@@ -48,7 +54,11 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         defaultValue={defaultValue}
         onChange={enabled ? trackChange : onChange}
         className={cn(
-          'ui-shape-control flex min-h-[80px] w-full border border-input bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/30',
+          inputSharedClassName,
+          inputControlSurfaceClassName,
+          'flex min-h-[80px] px-3 py-2',
+          inputFocusRingClassName,
+          inputInvalidClassName,
           enabled && 'pr-9',
           className,
         )}

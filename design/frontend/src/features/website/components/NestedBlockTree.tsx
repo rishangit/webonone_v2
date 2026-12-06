@@ -63,6 +63,7 @@ export interface NestedBlockTreeProps {
   onDeleteTemplateAddon?: (templateBlockId: string, templateAddonId: string) => void
   onAddChild?: () => void
   onNavigatePage?: (path: string) => void
+  onApplyToOtherScreens?: () => void
 }
 
 /**
@@ -100,6 +101,7 @@ export function NestedBlockTree({
   onDeleteTemplateAddon,
   onAddChild,
   onNavigatePage,
+  onApplyToOtherScreens,
 }: NestedBlockTreeProps) {
   const rect = resolveLayoutRect(block.layout, breakpoint)
   const paletteId = inheritPaletteId(block.colorPaletteId, parentPaletteId)
@@ -285,6 +287,7 @@ export function NestedBlockTree({
           onLayerTemplateAddon={onLayerTemplateAddon}
           onDeleteTemplateAddon={onDeleteTemplateAddon}
           onNavigatePage={onNavigatePage}
+          onApplyToOtherScreens={onApplyToOtherScreens}
         />
       ))}
       {children.map((child) => (
@@ -319,6 +322,7 @@ export function NestedBlockTree({
           onDeleteTemplateAddon={onDeleteTemplateAddon}
           onAddChild={onAddChild}
           onNavigatePage={onNavigatePage}
+          onApplyToOtherScreens={onApplyToOtherScreens}
         />
       ))}
       {interactive && selected && !root && hostBlockId && sliderAddonId && onResizePointerDown ? (
@@ -336,6 +340,7 @@ export function NestedBlockTree({
           onDuplicate={
             onDuplicateTemplateBlock ? () => onDuplicateTemplateBlock(block.id) : undefined
           }
+          onApplyToOtherScreens={onApplyToOtherScreens}
           onLayer={(direction) => onLayerTemplateBlock?.(block.id, direction)}
           onDelete={() => onDeleteTemplateBlock?.(block.id)}
           onResizePointerDown={onResizePointerDown}
@@ -370,6 +375,7 @@ function NestedAddonView({
   onLayerTemplateAddon,
   onDeleteTemplateAddon,
   onNavigatePage,
+  onApplyToOtherScreens,
 }: {
   addon: WebsiteAddon
   templateBlockId: string
@@ -399,6 +405,7 @@ function NestedAddonView({
   onLayerTemplateAddon?: (templateBlockId: string, templateAddonId: string, direction: 'up' | 'down') => void
   onDeleteTemplateAddon?: (templateBlockId: string, templateAddonId: string) => void
   onNavigatePage?: (path: string) => void
+  onApplyToOtherScreens?: () => void
 }) {
   const module = getAddonModuleByType(addon.type)
   const RenderComponent = module?.RenderComponent
@@ -535,6 +542,7 @@ function NestedAddonView({
           grabbed={addonGrabbed}
           canManage={canManage}
           onOpenSettings={() => onOpenTemplateAddonSettings?.(templateBlockId, addon.id)}
+          onApplyToOtherScreens={onApplyToOtherScreens}
           onLayer={(direction) => onLayerTemplateAddon?.(templateBlockId, addon.id, direction)}
           onDelete={() => onDeleteTemplateAddon?.(templateBlockId, addon.id)}
           onResizePointerDown={onResizePointerDown}

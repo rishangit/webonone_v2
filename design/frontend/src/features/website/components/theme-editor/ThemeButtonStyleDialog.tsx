@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
@@ -38,6 +38,8 @@ import {
   normalizeWebsiteElementCustomization,
 } from '../../utils/websiteElementCustomization'
 import type { WebsiteElementEditorTab } from '../WebsiteElementEditorTabs'
+import { themeFontPickerOptions } from './fontTypeOptions'
+import { useWebsiteFontTypePicker } from '../../hooks/useWebsiteFontTypePicker'
 import { ThemeButtonStyleEditPanel } from './ThemeButtonStyleEditPanel'
 import { mapThemeFieldErrors } from '../../utils/mapThemeFieldErrors'
 import { ThemeStyleLibraryChoice, ThemeStyleLibraryList } from './ThemeStyleLibraryCreateShell'
@@ -145,6 +147,7 @@ export function ThemeButtonStyleDialog({
   )
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({})
   const [elementTab, setElementTab] = useState<WebsiteElementEditorTab>(initialTab ?? 'preview')
+  const [fontPickerOpen, setFontPickerOpen] = useState(false)
   const dialogRequestId =
     chrome === 'embed-page'
       ? (searchParams.get(PLATFORM_EMBED_QUERY.DIALOG_REQUEST_ID)?.trim() ?? null)
@@ -191,6 +194,10 @@ export function ThemeButtonStyleDialog({
     setSelectedId(null)
     setElementTab(initialTab ?? 'preview')
   }, [chrome, initial, initialTab, open, theme])
+
+  useEffect(() => {
+    if (!open) setFontPickerOpen(false)
+  }, [open])
 
   useEffect(() => {
     if (isEdit || source !== 'library' || (!open && chrome === 'dialog')) return
@@ -312,6 +319,23 @@ export function ThemeButtonStyleDialog({
     onSecondary: backToChoice,
   })
 
+  const previewSample = t('textPreviewSample')
+  const fontPickerOptions = useMemo(
+    () => themeFontPickerOptions(theme.fonts, labelStyle.fontId, previewSample, t('themeTokenMissing')),
+    [labelStyle.fontId, previewSample, t, theme.fonts],
+  )
+  const { fontPickerDialog } = useWebsiteFontTypePicker({
+    chrome,
+    open: fontPickerOpen,
+    onOpenChange: setFontPickerOpen,
+    value: labelStyle.fontId,
+    options: fontPickerOptions,
+    allowNone: true,
+    noneLabel: tc('none'),
+    onChange: (fontId) => setLabelStyle((current) => ({ ...current, fontId })),
+    peerDialogRequestId: dialogRequestId,
+  })
+
   const customBody = (
     <ThemeButtonStyleEditPanel
       theme={theme}
@@ -324,6 +348,8 @@ export function ThemeButtonStyleDialog({
       fieldErrors={fieldErrors}
       elementTab={elementTab}
       onElementTabChange={setElementTab}
+      fontPickerOpen={fontPickerOpen}
+      onFontPickerOpenChange={setFontPickerOpen}
     />
   )
 
@@ -379,41 +405,50 @@ export function ThemeButtonStyleDialog({
         : customBody
 
   if (chrome === 'embed-page') {
-    return <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+    return (
+      <>
+        <div className="flex w-full flex-col gap-4 p-4 sm:p-6">{body}</div>
+        {fontPickerDialog}
+      </>
+    )
   }
   if (isHosted) return null
 
   return (
-    <CustomDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={isEdit ? t('editButtonStyleTitle') : t('createButtonStyleTitle')}
-      description={isEdit ? undefined : t('createButtonStyleDescription')}
-      sizeWidth={dialogSize.sizeWidth}
-      sizeHeight={dialogSize.sizeHeight}
-      footer={
-        <>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 px-4"
-            onClick={() => {
-              if (!isEdit && source !== null) {
-                backToChoice()
-                return
-              }
-              onOpenChange(false)
-            }}
-          >
-            {!isEdit && source !== null ? tc('previous') : tc('cancel')}
-          </Button>
-          <Button type="button" className={cn('h-10 px-4')} onClick={handlePrimary}>
-            {isEdit ? tc('save') : choosing ? tc('next') : t('create')}
-          </Button>
-        </>
-      }
-    >
-      {body}
-    </CustomDialog>
+    <>
+      <CustomDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={isEdit ? t('editButtonStyleTitle') : t('createButtonStyleTitle')}
+        description={isEdit ? undefined : t('createButtonStyleDescription')}
+        sizeWidth={dialogSize.sizeWidth}
+        sizeHeight={dialogSize.sizeHeight}
+        nestedDismissGuard={fontPickerOpen}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 px-4"
+              onClick={() => {
+                if (!isEdit && source !== null) {
+                  backToChoice()
+                  return
+                }
+                onOpenChange(false)
+              }}
+            >
+              {!isEdit && source !== null ? tc('previous') : tc('cancel')}
+            </Button>
+            <Button type="button" className={cn('h-10 px-4')} onClick={handlePrimary}>
+              {isEdit ? tc('save') : choosing ? tc('next') : t('create')}
+            </Button>
+          </>
+        }
+      >
+        {body}
+      </CustomDialog>
+      {fontPickerDialog}
+    </>
   )
 }

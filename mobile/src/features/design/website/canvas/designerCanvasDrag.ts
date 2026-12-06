@@ -1,4 +1,9 @@
+import { growBlockChain } from '@/features/design/website/document/applyCanvas'
 import { findBlock, findBlockPath, updateBlockById } from '@/features/design/website/document/blockTree'
+import {
+  applyPageBlockCanvasMove,
+  applyTemplateBlockCanvasMove,
+} from '@/features/design/website/document/dragLayout'
 import {
   ADDON_LAYOUT_LIMITS,
   CONTENT_BLOCK_LAYOUT_LIMITS,
@@ -14,6 +19,7 @@ import {
 import {
   findBlockInTree,
   findSliderHostContext,
+  growSlideShellToFitContent,
   updateTemplateAddon,
   updateTemplateBlock,
 } from '@/features/design/website/document/slider'
@@ -153,12 +159,21 @@ export function applyCanvasLayoutRect(
 ): WebsiteDocumentV1 {
   const nextBottom = nextRect.top + nextRect.height
   let nextDocument = drag.startDocument
+  const isMove = drag.handle === 'move'
 
   if (drag.selection.kind === 'block') {
-    nextDocument = updateBlockById(drag.startDocument, drag.blockId, (item) => ({
-      ...item,
-      layout: writeLayoutRect(item.layout, breakpoint, nextRect, drag.layoutLimits),
-    }))
+    nextDocument = applyPageBlockCanvasMove(
+      drag.startDocument,
+      drag.blockId,
+      breakpoint,
+      drag.startRect,
+      nextRect,
+      drag.layoutLimits,
+      isMove,
+    )
+    if (isMove) {
+      nextDocument = growBlockChain(nextDocument, drag.blockId)
+    }
     if (drag.isRootBlock) {
       nextDocument = {
         ...nextDocument,
@@ -174,16 +189,20 @@ export function applyCanvasLayoutRect(
     drag.sliderAddonId &&
     drag.templateBlockId
   ) {
-    nextDocument = updateTemplateBlock(
+    nextDocument = applyTemplateBlockCanvasMove(
       drag.startDocument,
       drag.hostBlockId,
       drag.sliderAddonId,
       drag.templateBlockId,
-      (item) => ({
-        ...item,
-        layout: writeLayoutRect(item.layout, breakpoint, nextRect, drag.layoutLimits),
-      }),
+      breakpoint,
+      drag.startRect,
+      nextRect,
+      drag.layoutLimits,
+      isMove,
     )
+    if (isMove && drag.hostBlockId && drag.sliderAddonId) {
+      nextDocument = growSlideShellToFitContent(nextDocument, drag.hostBlockId, drag.sliderAddonId)
+    }
   } else if (
     drag.selection.kind === 'templateAddon' &&
     drag.hostBlockId &&

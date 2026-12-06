@@ -1,8 +1,18 @@
 import { nanoid } from 'nanoid'
 import { elementScopeClass } from '../utils/websiteElementCustomization'
-import { DEFAULT_CONTENT_BLOCK_COL_SPAN, DEFAULT_CONTENT_BLOCK_HEIGHT, ROW_HEIGHT } from './layout'
+import {
+  DEFAULT_CONTENT_BLOCK_COL_SPAN,
+  DEFAULT_CONTENT_BLOCK_HEIGHT,
+  ROW_HEIGHT,
+} from './layout'
 import { emptyLayoutByBreakpoint, WEBSITE_BREAKPOINTS } from '../types'
-import type { LayoutByBreakpoint, MenuItem, WebsiteAddon, WebsiteBlock, WebsiteDocumentV1 } from '../types'
+import type {
+  LayoutByBreakpoint,
+  MenuItem,
+  WebsiteAddon,
+  WebsiteBlock,
+  WebsiteDocumentV1,
+} from '../types'
 import { isTemplateHost, readHostTemplate, writeHostTemplate } from './templateHost'
 
 export function slugifyGroupName(name: string): string {

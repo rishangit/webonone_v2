@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Button } from '@webonone/ui-kit'
-import { useTranslation } from 'react-i18next'
 import { AddAddonDialog } from '../addons/components/AddAddonDialog'
 import { DocumentRenderer } from './DocumentRenderer'
 import {
@@ -22,12 +20,14 @@ import {
   type PinchSpans,
   type ResizeHandle,
 } from '../document/layout'
+import { growBlockChain } from '../document/applyCanvas'
+import { applyPageBlockCanvasMove, applyTemplateBlockCanvasMove } from '../document/dragLayout'
 import { findBlock, findBlockPath, updateBlockById } from '../document/mutate'
 import {
   findBlockInTree,
   findSliderHostContext,
+  growSlideShellToFitContent,
   updateTemplateAddon,
-  updateTemplateBlock,
 } from '../document/slider'
 import type {
   DesignerMode,
@@ -167,11 +167,21 @@ function applySessionRect(
 ): WebsiteDocumentV1 {
   const nextBottom = nextRect.top + nextRect.height
   let nextDocument = drag.startDocument
+  const isMove = drag.handle === 'move'
+
   if (drag.selection.kind === 'block') {
-    nextDocument = updateBlockById(drag.startDocument, drag.blockId, (item) => ({
-      ...item,
-      layout: writeLayoutRect(item.layout, breakpoint, nextRect, drag.layoutLimits),
-    }))
+    nextDocument = applyPageBlockCanvasMove(
+      drag.startDocument,
+      drag.blockId,
+      breakpoint,
+      drag.startRect,
+      nextRect,
+      drag.layoutLimits,
+      isMove,
+    )
+    if (isMove) {
+      nextDocument = growBlockChain(nextDocument, drag.blockId)
+    }
     if (drag.isRootBlock) {
       nextDocument = {
         ...nextDocument,
@@ -183,16 +193,20 @@ function applySessionRect(
       }
     }
   } else if (drag.selection.kind === 'templateBlock' && drag.hostBlockId && drag.sliderAddonId && drag.templateBlockId) {
-    nextDocument = updateTemplateBlock(
+    nextDocument = applyTemplateBlockCanvasMove(
       drag.startDocument,
       drag.hostBlockId,
       drag.sliderAddonId,
       drag.templateBlockId,
-      (item) => ({
-        ...item,
-        layout: writeLayoutRect(item.layout, breakpoint, nextRect, drag.layoutLimits),
-      }),
+      breakpoint,
+      drag.startRect,
+      nextRect,
+      drag.layoutLimits,
+      isMove,
     )
+    if (isMove && drag.hostBlockId && drag.sliderAddonId) {
+      nextDocument = growSlideShellToFitContent(nextDocument, drag.hostBlockId, drag.sliderAddonId)
+    }
   } else if (
     drag.selection.kind === 'templateAddon' &&
     drag.hostBlockId &&
@@ -255,6 +269,7 @@ interface DesignerCanvasProps {
   onLayer: (direction: 'up' | 'down') => void
   onDeleteSelection: () => void
   onDuplicateSelection?: () => void
+  onApplyToOtherScreens?: () => void
   onOpenBlockSettings: () => void
   onOpenAddonSettings: () => void
   onOpenTemplateBlockSettings?: (
@@ -328,6 +343,7 @@ export function DesignerCanvas({
   onLayer,
   onDeleteSelection,
   onDuplicateSelection,
+  onApplyToOtherScreens,
   onOpenBlockSettings,
   onOpenAddonSettings,
   onOpenTemplateBlockSettings,
@@ -340,7 +356,6 @@ export function DesignerCanvas({
   onSaveAsPreset,
   saveAsPresetDisabled = false,
 }: DesignerCanvasProps) {
-  const { t } = useTranslation('website')
   const viewportRef = useRef<HTMLDivElement>(null)
   const canvasRootRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<CanvasDragSession | null>(null)
@@ -356,6 +371,12 @@ export function DesignerCanvas({
   const scaleRef = useRef(1)
   const changeDocumentRef = useRef(onChangeDocument)
   changeDocumentRef.current = onChangeDocument
+  const breakpointRef = useRef(breakpoint)
+  breakpointRef.current = breakpoint
+  const onResizeContainerRef = useRef(onResizeContainer)
+  onResizeContainerRef.current = onResizeContainer
+  const designerKindRef = useRef(designerKind)
+  designerKindRef.current = designerKind
   const [addAddonOpen, setAddAddonOpen] = useState(false)
   const [showGrid, setShowGrid] = useState(false)
   const [viewportWidth, setViewportWidth] = useState(0)
@@ -574,25 +595,28 @@ export function DesignerCanvas({
     }
   }
 
-  function onContainerResize(event: ReactPointerEvent) {
-    if (mode !== 'edit') return
+  function onContainerResizePointerDown(event: ReactPointerEvent) {
+    if (modeRef.current !== 'edit' || !canManage) return
+    if (selectionRef.current?.kind !== 'container') return
     event.preventDefault()
+    event.stopPropagation()
     const startY = event.clientY
-    const startHeight = resolveContainerHeight(document.container, breakpoint)
-    const currentScale = scale
-    const minRowSpan = minContainerRowSpanForDesignerKind(designerKind)
+    const startHeight = resolveContainerHeight(documentRef.current.container, breakpointRef.current)
+    const minRowSpan = minContainerRowSpanForDesignerKind(designerKindRef.current)
     function onMove(moveEvent: PointerEvent) {
-      const nextHeight = startHeight + (moveEvent.clientY - startY) / currentScale
-      onResizeContainer(snapRowSpan(nextHeight, minRowSpan))
+      const nextHeight = startHeight + (moveEvent.clientY - startY) / scaleRef.current
+      onResizeContainerRef.current(snapRowSpan(nextHeight, minRowSpan))
     }
     function onUp() {
       setShowGrid(false)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
     setShowGrid(true)
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
 
   return (
@@ -645,6 +669,7 @@ export function DesignerCanvas({
         onAddAddon={() => setAddAddonOpen(true)}
         onOpenBlockSettings={onOpenBlockSettings}
         onDuplicateSelection={onDuplicateSelection}
+        onApplyToOtherScreens={onApplyToOtherScreens}
         onSaveAsPreset={onSaveAsPreset}
         saveAsPresetDisabled={saveAsPresetDisabled}
         onOpenAddonSettings={onOpenAddonSettings}
@@ -657,16 +682,8 @@ export function DesignerCanvas({
         onDeleteTemplateAddon={onDeleteTemplateAddon}
         onLayer={onLayer}
         onDeleteSelection={onDeleteSelection}
+        onContainerResizePointerDown={mode === 'edit' && canManage ? onContainerResizePointerDown : undefined}
       />
-      {mode === 'edit' ? (
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={t('resizeCanvas')}
-          className="absolute bottom-0 left-0 right-0 h-3 w-auto cursor-ns-resize rounded-none bg-primary/20 p-0 hover:bg-primary/30"
-          onPointerDown={onContainerResize}
-        />
-      ) : null}
       {mode === 'visual' && footerDocument && footerHeight > 0 ? (
         <DocumentRenderer
           document={footerDocument}

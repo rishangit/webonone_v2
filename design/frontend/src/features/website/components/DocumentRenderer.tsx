@@ -1,5 +1,6 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@webonone/ui-kit'
 import { getAddonModuleByType } from '../addons/registry'
 import { chromeBoxStyle, chromeClassName, chromeInlineStyle, pickElementChrome } from '../document/chrome'
@@ -7,6 +8,7 @@ import {
   documentContentHeight,
   resolveContainerHeight,
   resolveLayoutRect,
+  resizeHandleClassName,
   ROW_HEIGHT,
   type ResizeHandle,
 } from '../document/layout'
@@ -71,6 +73,7 @@ interface DocumentRendererProps {
   onAddAddon?: () => void
   onOpenBlockSettings?: () => void
   onDuplicateSelection?: () => void
+  onApplyToOtherScreens?: () => void
   onSaveAsPreset?: () => void
   saveAsPresetDisabled?: boolean
   onOpenAddonSettings?: () => void
@@ -117,6 +120,7 @@ interface DocumentRendererProps {
   onLayer?: (direction: 'up' | 'down') => void
   onDeleteSelection?: () => void
   onNavigatePage?: (path: string) => void
+  onContainerResizePointerDown?: (event: ReactPointerEvent) => void
 }
 
 export function DocumentRenderer({
@@ -140,6 +144,7 @@ export function DocumentRenderer({
   onAddAddon,
   onOpenBlockSettings,
   onDuplicateSelection,
+  onApplyToOtherScreens,
   onSaveAsPreset,
   saveAsPresetDisabled = false,
   onOpenAddonSettings,
@@ -153,7 +158,9 @@ export function DocumentRenderer({
   onLayer,
   onDeleteSelection,
   onNavigatePage,
+  onContainerResizePointerDown,
 }: DocumentRendererProps) {
+  const { t } = useTranslation('website')
   const interactive = mode === 'edit'
   const publish = mode === 'publish'
   const { renderDocument, dataItemByBlockId } = useMemo(() => {
@@ -235,6 +242,7 @@ export function DocumentRenderer({
           onAddAddon={onAddAddon}
           onOpenBlockSettings={onOpenBlockSettings}
           onDuplicateSelection={onDuplicateSelection}
+          onApplyToOtherScreens={onApplyToOtherScreens}
           onSaveAsPreset={onSaveAsPreset}
           saveAsPresetDisabled={saveAsPresetDisabled}
           onOpenAddonSettings={onOpenAddonSettings}
@@ -254,6 +262,19 @@ export function DocumentRenderer({
       {interactive ? <div className={CONTENT_CONTAINER_EDGE} aria-hidden /> : null}
       {containerSelected || containerHighlighted ? <div className={CONTENT_CONTAINER_FRAME} aria-hidden /> : null}
       {containerParent ? <div className={CONTENT_CONTAINER_PARENT_FRAME} aria-hidden /> : null}
+      {containerSelected && canManage && onContainerResizePointerDown ? (
+        <button
+          type="button"
+          aria-label={t('resizeCanvas')}
+          className={cn(resizeHandleClassName('s', 'block'), 'z-[20002] bg-primary/10 hover:bg-primary/25')}
+          onPointerDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onContainerResizePointerDown(event)
+          }}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
     </div>
     </CanvasHighlightProvider>
   )
@@ -280,6 +301,7 @@ function BlockView({
   onAddAddon,
   onOpenBlockSettings,
   onDuplicateSelection,
+  onApplyToOtherScreens,
   onSaveAsPreset,
   saveAsPresetDisabled = false,
   onOpenAddonSettings,
@@ -318,6 +340,7 @@ function BlockView({
   onAddAddon?: () => void
   onOpenBlockSettings?: () => void
   onDuplicateSelection?: () => void
+  onApplyToOtherScreens?: () => void
   onSaveAsPreset?: () => void
   saveAsPresetDisabled?: boolean
   onOpenAddonSettings?: () => void
@@ -504,6 +527,7 @@ function BlockView({
           onDeleteSelection={onDeleteSelection}
           onNavigatePage={onNavigatePage}
           onDuplicateSelection={onDuplicateSelection}
+          onApplyToOtherScreens={onApplyToOtherScreens}
         />
       ))}
       {children.map((child) => (
@@ -529,6 +553,7 @@ function BlockView({
           onAddAddon={onAddAddon}
           onOpenBlockSettings={onOpenBlockSettings}
           onDuplicateSelection={onDuplicateSelection}
+          onApplyToOtherScreens={onApplyToOtherScreens}
           onSaveAsPreset={onSaveAsPreset}
           saveAsPresetDisabled={saveAsPresetDisabled}
           onOpenAddonSettings={onOpenAddonSettings}
@@ -553,6 +578,7 @@ function BlockView({
           onAddAddon={onAddAddon}
           onOpenSettings={() => onOpenBlockSettings?.()}
           onDuplicate={onDuplicateSelection}
+          onApplyToOtherScreens={onApplyToOtherScreens}
           onSaveAsPreset={onSaveAsPreset}
           saveAsPresetDisabled={saveAsPresetDisabled}
           onLayer={(direction) => onLayer?.(direction)}
@@ -599,6 +625,7 @@ function AddonView({
   onDeleteSelection,
   onNavigatePage,
   onDuplicateSelection,
+  onApplyToOtherScreens,
 }: {
   blockId: string
   parentPaletteId?: string | null
@@ -638,6 +665,7 @@ function AddonView({
   onDeleteSelection?: () => void
   onNavigatePage?: (path: string) => void
   onDuplicateSelection?: () => void
+  onApplyToOtherScreens?: () => void
 }) {
   const module = getAddonModuleByType(addon.type)
   const RenderComponent = module?.RenderComponent
@@ -759,6 +787,7 @@ function AddonView({
             }
             onAddChild={isTemplateHost(addon) ? onAddAddon : undefined}
             onNavigatePage={onNavigatePage}
+            onApplyToOtherScreens={onApplyToOtherScreens}
           />
         ) : null}
       </div>
@@ -771,6 +800,7 @@ function AddonView({
           onAddAddon={isTemplateHost(addon) ? onAddAddon : undefined}
           onOpenSettings={() => onOpenAddonSettings?.()}
           onDuplicate={onDuplicateSelection}
+          onApplyToOtherScreens={onApplyToOtherScreens}
           onLayer={(direction) => onLayer?.(direction)}
           onDelete={() => onDeleteSelection?.()}
           onResizePointerDown={onResizePointerDown}
