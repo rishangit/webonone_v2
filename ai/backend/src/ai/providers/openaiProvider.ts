@@ -69,12 +69,31 @@ function chatCompletionsUrl(baseUrl: string): string {
   return `${trimmed}/v1/chat/completions`
 }
 
+const PROVIDER_COPY = {
+  openai: {
+    missingKey: 'OpenAI API key is required',
+    rejectedKey: 'OpenAI rejected the API key. Check Basic Settings → AI.',
+  },
+  groq: {
+    missingKey: 'Groq API key is required',
+    rejectedKey: 'Groq rejected the API key. Paste a key from console.groq.com/keys in Basic Settings → AI.',
+  },
+} as const
+
 export class OpenAiProvider implements AiProvider {
-  readonly id = 'openai' as const
+  readonly id: 'openai' | 'groq'
 
   constructor(
-    private readonly options: { baseUrl: string; model: string; timeoutMs: number; apiKey: string },
-  ) {}
+    private readonly options: {
+      id: 'openai' | 'groq'
+      baseUrl: string
+      model: string
+      timeoutMs: number
+      apiKey: string
+    },
+  ) {
+    this.id = options.id
+  }
 
   async complete(input: ChatCompletionInput): Promise<ChatCompletionResult> {
     const controller = new AbortController()
@@ -82,7 +101,7 @@ export class OpenAiProvider implements AiProvider {
     try {
       const apiKey = this.options.apiKey.trim()
       if (!apiKey) {
-        throw new HttpError(502, 'OpenAI API key is required', 'PROVIDER_AUTH_ERROR')
+        throw new HttpError(502, PROVIDER_COPY[this.id].missingKey, 'PROVIDER_AUTH_ERROR')
       }
 
       const body: Record<string, unknown> = {
@@ -111,11 +130,17 @@ export class OpenAiProvider implements AiProvider {
         const providerMessage =
           typeof data.error?.message === 'string' ? data.error.message : 'http_error'
         console.error('[ai]', 'provider_http_error', this.id, providerMessage)
-        if (res.status === 401) {
+        if (res.status === 401 || res.status === 403) {
+          throw new HttpError(502, PROVIDER_COPY[this.id].rejectedKey, 'PROVIDER_AUTH_ERROR')
+        }
+        if (
+          this.id === 'groq' &&
+          (res.status === 429 || /too large|rate limit|tokens per minute/i.test(providerMessage))
+        ) {
           throw new HttpError(
             502,
-            'OpenAI rejected the API key. Check Basic Settings → AI.',
-            'PROVIDER_AUTH_ERROR',
+            'Groq rejected this chat because it is larger than the free-plan limit of 8,000 tokens per minute. Send a shorter message, or raise the limit in the Groq console.',
+            'PROVIDER_ERROR',
           )
         }
         throw new HttpError(502, 'AI provider unavailable', 'PROVIDER_ERROR')

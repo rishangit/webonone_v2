@@ -133,7 +133,7 @@ export function AiUserSettingsDialog({
             allowEmpty={false}
             onValueChange={(value) => {
               const provider = value as UserAiSettingsFormValues['provider']
-              if (provider !== 'ollama' && provider !== 'openai') return
+              if (provider !== 'ollama' && provider !== 'openai' && provider !== 'groq') return
               setForm((prev) => {
                 const defaults = defaultsForProvider(provider)
                 return {
@@ -148,8 +148,14 @@ export function AiUserSettingsDialog({
         </FormField>
 
         <FormField
-          label={form.provider === 'openai' ? t('ai.fields.apiKeyOpenAi') : t('ai.fields.apiKey')}
-          required={!configured || form.provider === 'openai'}
+          label={
+            form.provider === 'openai'
+              ? t('ai.fields.apiKeyOpenAi')
+              : form.provider === 'groq'
+                ? t('ai.fields.apiKeyGroq')
+                : t('ai.fields.apiKey')
+          }
+          required={!configured || form.provider === 'openai' || form.provider === 'groq'}
           error={fieldErrors.apiKey}
         >
           <PasswordInput
@@ -160,7 +166,9 @@ export function AiUserSettingsDialog({
                 ? t('ai.fields.apiKeyPlaceholderSaved')
                 : form.provider === 'openai'
                   ? t('ai.fields.apiKeyPlaceholderOpenAi')
-                  : t('ai.fields.apiKeyPlaceholder')
+                  : form.provider === 'groq'
+                    ? t('ai.fields.apiKeyPlaceholderGroq')
+                    : t('ai.fields.apiKeyPlaceholder')
             }
           />
         </FormField>

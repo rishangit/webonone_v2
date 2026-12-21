@@ -23,7 +23,9 @@ import {
   type EventDetailTabId,
 } from '@/features/calendar/components/EventDetailSectionTabs'
 import { EventFormDialog } from '@/features/calendar/components/EventFormDialog'
+import { AttendeeFocusDaySessionsCard } from '@/features/calendar/components/EventDurationGroupedOverview'
 import { EventSessionsList } from '@/features/calendar/components/EventSessionsList'
+import { SessionTokenUserIdentity } from '@/features/calendar/components/SessionTokenUserIdentity'
 import {
   formatRecurrenceLabel,
   formatTimeModeLabel,
@@ -183,7 +185,19 @@ export function EventDetailsPage() {
   }
 
   const showAttendee = isDuration || Boolean(detail.attendeeDisplayName || detail.attendeeUserId)
+  const attendeeGroupedCount = detail.attendeeGroupedEvents?.length ?? 0
+  const showServiceWorkflowOverview =
+    detail.timeMode === 'duration'
+      ? attendeeGroupedCount <= 1
+      : !showAttendee
+  const pageTitle =
+    isDuration &&
+    attendeeGroupedCount > 1 &&
+    detail.attendeeDisplayName?.trim()
+      ? detail.attendeeDisplayName.trim()
+      : detail.serviceName
   const overviewGalleryImages = combineEventGalleryImages(detail)
+  const durationAttendeeOverview = isDuration && Boolean(detail.attendeeUserId)
 
   const overviewPanel = (
     <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
@@ -216,65 +230,75 @@ export function EventDetailsPage() {
             </AlertDescription>
           </Alert>
         ) : null}
-        <EditableSectionCard
-          title="Service"
-          description="Catalog service for this event"
-          canEdit={canEdit}
-          onEdit={() => openWizard(1)}
-        >
-          {overviewGalleryImages.length > 0 ? (
-            <div className="overflow-hidden rounded-md">
-              <ImageCarousel images={overviewGalleryImages} alt={detail.serviceName} />
-            </div>
-          ) : null}
-          <DetailField label="Name" value={detail.serviceName} />
-          <DetailField label="Time mode" value={formatTimeModeLabel(detail.timeMode)} />
-        </EditableSectionCard>
-
-        <CompanyCatalogReviewsPanel
-          companyId={detail.companyId}
-          entityKind="service"
-          entityId={detail.serviceId}
-        />
-
-        <EditableSectionCard
-          title="When"
-          description={
-            isDuration ? 'Date, start time, and optional recurrence' : 'Weekdays, date range, and times'
-          }
-          canEdit={canEdit}
-          onEdit={() => openWizard(isDuration ? 3 : 2)}
-        >
-          {isDuration ? (
-            <>
-              <DetailField
-                label="Schedule"
-                value={formatRecurrenceLabel(detail.recurrence, {
-                  startsOn: detail.startsOn,
-                  weekdays: detail.weekdays,
-                })}
-              />
-              <DetailField
-                label={detail.recurrence === 'none' ? 'Date' : 'From'}
-                value={detail.startsOn}
-              />
-              {detail.recurrence !== 'none' ? (
-                <DetailField label="Until" value={detail.recurrenceUntil ?? '—'} />
+        {durationAttendeeOverview ? (
+          <AttendeeFocusDaySessionsCard
+            detail={detail}
+            personalOnly={isPersonal}
+            onSessionsChanged={() => refreshEventDetail()}
+          />
+        ) : (
+          <>
+            <EditableSectionCard
+              title="Service"
+              description="Catalog service for this event"
+              canEdit={canEdit}
+              onEdit={() => openWizard(1)}
+            >
+              {overviewGalleryImages.length > 0 ? (
+                <div className="overflow-hidden rounded-md">
+                  <ImageCarousel images={overviewGalleryImages} alt={detail.serviceName} />
+                </div>
               ) : null}
-              <DetailField label="Time" value={`${detail.startTime}–${detail.endTime}`} />
-            </>
-          ) : (
-            <>
-              <DetailField
-                label="Weekdays"
-                value={detail.weekdays.length > 0 ? formatWeekdaysLabel(detail.weekdays) : '—'}
-              />
-              <DetailField label="From" value={detail.startsOn} />
-              <DetailField label="Until" value={detail.recurrenceUntil ?? '—'} />
-              <DetailField label="Time" value={`${detail.startTime}–${detail.endTime}`} />
-            </>
-          )}
-        </EditableSectionCard>
+              <DetailField label="Name" value={detail.serviceName} />
+              <DetailField label="Time mode" value={formatTimeModeLabel(detail.timeMode)} />
+            </EditableSectionCard>
+
+            <CompanyCatalogReviewsPanel
+              companyId={detail.companyId}
+              entityKind="service"
+              entityId={detail.serviceId}
+            />
+
+            <EditableSectionCard
+              title="When"
+              description={
+                isDuration ? 'Date, start time, and optional recurrence' : 'Weekdays, date range, and times'
+              }
+              canEdit={canEdit}
+              onEdit={() => openWizard(isDuration ? 3 : 2)}
+            >
+              {isDuration ? (
+                <>
+                  <DetailField
+                    label="Schedule"
+                    value={formatRecurrenceLabel(detail.recurrence, {
+                      startsOn: detail.startsOn,
+                      weekdays: detail.weekdays,
+                    })}
+                  />
+                  <DetailField
+                    label={detail.recurrence === 'none' ? 'Date' : 'From'}
+                    value={detail.startsOn}
+                  />
+                  {detail.recurrence !== 'none' ? (
+                    <DetailField label="Until" value={detail.recurrenceUntil ?? '—'} />
+                  ) : null}
+                  <DetailField label="Time" value={`${detail.startTime}–${detail.endTime}`} />
+                </>
+              ) : (
+                <>
+                  <DetailField
+                    label="Weekdays"
+                    value={detail.weekdays.length > 0 ? formatWeekdaysLabel(detail.weekdays) : '—'}
+                  />
+                  <DetailField label="From" value={detail.startsOn} />
+                  <DetailField label="Until" value={detail.recurrenceUntil ?? '—'} />
+                  <DetailField label="Time" value={`${detail.startTime}–${detail.endTime}`} />
+                </>
+              )}
+            </EditableSectionCard>
+          </>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 lg:col-span-1">
@@ -285,15 +309,30 @@ export function EventDetailsPage() {
             canEdit={canEdit && isDuration}
             onEdit={isDuration ? () => openWizard(2) : undefined}
           >
-            <DetailField label="Name" value={detail.attendeeDisplayName ?? '—'} />
-            <DetailField label="Email" value={detail.attendeeEmail ?? '—'} />
+            {isDuration ? (
+              <SessionTokenUserIdentity
+                displayName={detail.attendeeDisplayName?.trim() || '—'}
+                email={detail.attendeeEmail}
+                avatarUrl={detail.attendeeImageUrl}
+                size="hero"
+                nameSize="lg"
+                noEmailLabel="No email"
+              />
+            ) : (
+              <>
+                <DetailField label="Name" value={detail.attendeeDisplayName ?? '—'} />
+                <DetailField label="Email" value={detail.attendeeEmail ?? '—'} />
+              </>
+            )}
           </EditableSectionCard>
         ) : null}
 
-        <CompanyServiceWorkflowOverviewCard
-          serviceId={detail.serviceId}
-          companyId={activeCompanyId ?? undefined}
-        />
+        {showServiceWorkflowOverview ? (
+          <CompanyServiceWorkflowOverviewCard
+            serviceId={detail.serviceId}
+            companyId={activeCompanyId ?? undefined}
+          />
+        ) : null}
 
         <Card>
           <CardHeader>
@@ -317,11 +356,15 @@ export function EventDetailsPage() {
 
   return (
     <FeaturePage
-      title={detail.serviceName}
-      description="Company calendar event details."
+      title={pageTitle}
+      description={
+        attendeeGroupedCount > 1
+          ? t('eventDetail.groupedAttendeeDescription')
+          : 'Company calendar event details.'
+      }
       onBack={() => navigate('/calendar/events')}
       backLabel="Back"
-      actions={<WebononeCopyToAiButton kind="event" id={eventId} label={detail.serviceName} />}
+      actions={<WebononeCopyToAiButton kind="event" id={eventId} label={pageTitle} />}
     >
       <EventDetailSectionTabs
         ariaLabel={t('eventDetail.ariaSections')}

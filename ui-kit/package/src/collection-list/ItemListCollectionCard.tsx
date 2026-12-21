@@ -16,10 +16,20 @@ export function ItemListCardPlaceholderImage({ alt = '' }: { alt?: string }) {
 }
 
 export const itemListCardMediaClassName =
-  'item-list-card-media aspect-[4/3] w-full overflow-hidden bg-muted [&>*]:h-full [&>*]:w-full [&>*]:max-h-none'
+  'item-list-card-media aspect-[5/4] w-full overflow-hidden bg-muted sm:aspect-[4/3] [&_img]:object-cover [&>*]:h-full [&>*]:w-full [&>*]:max-h-none'
+
+/** Title inside collection card body (below hero image). */
+export const itemListCardTitleClassName =
+  'line-clamp-2 text-[0.9375rem] font-semibold leading-snug tracking-tight text-foreground'
+
+/** Supporting copy under card title. */
+export const itemListCardSubtitleClassName =
+  'line-clamp-2 text-sm leading-relaxed text-muted-foreground'
+
+export const itemListCardBodyClassName = 'flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 px-4 py-3.5'
 
 export const itemListCardMenuOverlayClassName = cn(
-  'absolute right-1 top-1 z-10 rounded-md bg-background/80 shadow-sm backdrop-blur-sm',
+  'absolute right-2 top-2 z-10 rounded-lg bg-background/85 p-0.5 shadow-sm backdrop-blur-sm',
   itemListMenuClassName,
 )
 
@@ -66,7 +76,7 @@ export function ItemListCollectionCard({
         {media}
         {menu ? <div className={itemListCardMenuOverlayClassName}>{menu}</div> : null}
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">{body}</div>
+      <div className={itemListCardBodyClassName}>{body}</div>
     </ItemListCard>
   )
 }

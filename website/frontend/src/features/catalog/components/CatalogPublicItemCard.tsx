@@ -5,7 +5,11 @@ import {
   CatalogRatingSummary,
   ImagePreview,
   ItemListCollectionCard,
+  ItemListSubtitle,
+  ItemListTextStack,
+  ItemListTitle,
   itemListCardImageClassName,
+  itemListMetaClassName,
   TagChip,
   cn,
   PriceDisplay,
@@ -39,11 +43,13 @@ function CatalogCardCompanyRow({
         src={logoUrl ?? null}
         alt=""
         mode="view"
-        className="h-8 w-8 shrink-0 rounded-md"
+        className="h-9 w-9 shrink-0 rounded-lg ring-1 ring-border/50"
       />
-      <p className="min-w-0 flex-1 truncate text-left text-xs font-medium text-foreground">{name}</p>
+      <p className={cn(itemListMetaClassName, 'min-w-0 flex-1 truncate text-left text-foreground')}>
+        {name}
+      </p>
       {distanceLabel ? (
-        <p className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">{distanceLabel}</p>
+        <p className={cn(itemListMetaClassName, 'shrink-0 text-right tabular-nums')}>{distanceLabel}</p>
       ) : null}
     </div>
   )
@@ -113,14 +119,12 @@ function catalogCardDetails(
   ratingRow: ReactNode,
 ) {
   return (
-    <div className="min-w-0 w-full flex-1">
-      <p className="font-medium">{item.name}</p>
-      {item.description ? (
-        <p className="line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
-      ) : null}
+    <ItemListTextStack className="w-full flex-1">
+      <ItemListTitle>{item.name}</ItemListTitle>
+      {item.description ? <ItemListSubtitle>{item.description}</ItemListSubtitle> : null}
       {ratingRow}
       <CatalogCardTags tags={item.tags} />
-    </div>
+    </ItemListTextStack>
   )
 }
 

@@ -149,7 +149,7 @@ export function AiUserSettingsDialog({ open, settings, onOpenChange }: AiUserSet
             value={form.provider}
             onValueChange={(value) => {
               const provider = value as UserAiSettingsFormValues['provider']
-              if (provider !== 'ollama' && provider !== 'openai') return
+              if (provider !== 'ollama' && provider !== 'openai' && provider !== 'groq') return
               setForm((prev) => {
                 const defaults = defaultsForProvider(provider)
                 return {
@@ -175,11 +175,15 @@ export function AiUserSettingsDialog({ open, settings, onOpenChange }: AiUserSet
         </FormField>
         <FormField
           label={
-            form.provider === 'openai' ? t('ai.fields.apiKeyOpenAi') : t('ai.fields.apiKey')
+            form.provider === 'openai'
+              ? t('ai.fields.apiKeyOpenAi')
+              : form.provider === 'groq'
+                ? t('ai.fields.apiKeyGroq')
+                : t('ai.fields.apiKey')
           }
           htmlFor="ai-user-api-key"
           error={fieldErrors.apiKey}
-          required={!configured || form.provider === 'openai'}
+          required={!configured || form.provider === 'openai' || form.provider === 'groq'}
         >
           <PasswordInput
             id="ai-user-api-key"
@@ -190,7 +194,9 @@ export function AiUserSettingsDialog({ open, settings, onOpenChange }: AiUserSet
                 ? t('ai.fields.apiKeyPlaceholderSaved')
                 : form.provider === 'openai'
                   ? t('ai.fields.apiKeyPlaceholderOpenAi')
-                  : t('ai.fields.apiKeyPlaceholder')
+                  : form.provider === 'groq'
+                    ? t('ai.fields.apiKeyPlaceholderGroq')
+                    : t('ai.fields.apiKeyPlaceholder')
             }
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}

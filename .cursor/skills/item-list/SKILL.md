@@ -34,8 +34,9 @@ Import from `@webonone/ui-kit`:
 | `ItemListEmpty` | Empty list copy — centered `py-4 text-center text-muted-foreground`; pass message as children |
 | `itemListRowActiveClassName` | Active/selected row — `border-primary` (border only, no fill) |
 | `itemListMenuClassName` | Menu trigger — `shrink-0 self-start` (pins to top-right; row uses `items-start`) |
-| `itemListThumbClassName` | Leading `ImagePreview` — `h-14 w-14 shrink-0 self-start rounded-md` |
-| `itemListRowBodyClassName` | Image + text inside `ItemListContent` — `flex w-full items-start gap-3` |
+| `itemListThumbClassName` | Leading `ImagePreview` — `h-12 w-12 sm:h-14 sm:w-14`, `rounded-lg`, subtle ring |
+| `ItemListTitle` / `ItemListSubtitle` / `ItemListTextStack` | Consistent title, subtitle, and text stack inside rows |
+| `itemListRowBodyClassName` | Image + text inside `ItemListContent` — `flex w-full items-start gap-3.5` |
 | `itemListStatusClassName` | Status chip slot — `shrink-0 self-start` (same top-right pin as menu) |
 | `DropdownMenuItem`, `DropdownMenuSeparator`, … | Menu entries inside `ItemListMenu` |
 

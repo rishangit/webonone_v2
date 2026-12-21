@@ -77,6 +77,29 @@ describe('providerConfig', () => {
     )
   })
 
+  it('requires api key for groq', () => {
+    assert.equal(
+      isProviderConfigComplete({
+        aiProvider: 'groq',
+        aiModel: 'openai/gpt-oss-120b',
+        aiProviderBaseUrl: 'https://api.groq.com/openai/v1',
+        aiProviderApiKey: '',
+        aiProviderTimeoutMs: 60_000,
+      }),
+      false,
+    )
+    assert.equal(
+      isProviderConfigComplete({
+        aiProvider: 'groq',
+        aiModel: 'openai/gpt-oss-120b',
+        aiProviderBaseUrl: 'https://api.groq.com/openai/v1',
+        aiProviderApiKey: 'gsk_test',
+        aiProviderTimeoutMs: 60_000,
+      }),
+      true,
+    )
+  })
+
   it('requires api key for openai', () => {
     assert.equal(
       isProviderConfigComplete({

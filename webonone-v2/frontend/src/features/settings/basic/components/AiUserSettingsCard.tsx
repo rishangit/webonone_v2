@@ -45,11 +45,18 @@ export function AiUserSettingsCard({ settings, canEdit, onEdit }: AiUserSettings
             </a>
           </li>
           <li>{t('ai.setup.step3')}</li>
+          <li>{t('ai.setup.groq')}</li>
         </ol>
       ) : (
         <>
           <ReadOnlyField
-            label={t('ai.fields.apiKey')}
+            label={
+              settings?.provider === 'openai'
+                ? t('ai.fields.apiKeyOpenAi')
+                : settings?.provider === 'groq'
+                  ? t('ai.fields.apiKeyGroq')
+                  : t('ai.fields.apiKey')
+            }
             value={
               settings?.hasApiKey
                 ? formatSavedApiKeyHint(settings.apiKeyHint)

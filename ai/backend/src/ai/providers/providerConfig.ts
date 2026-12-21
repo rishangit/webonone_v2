@@ -35,7 +35,7 @@ export function isProviderConfigComplete(config: AiProviderConfig): boolean {
   if (!config.aiProvider || !config.aiModel.trim() || !config.aiProviderBaseUrl.trim()) {
     return false
   }
-  if (config.aiProvider === 'openai') {
+  if (config.aiProvider === 'openai' || config.aiProvider === 'groq') {
     return Boolean(config.aiProviderApiKey.trim())
   }
   if (config.aiProvider === 'ollama' && ollamaCloudBaseUrl(config.aiProviderBaseUrl)) {

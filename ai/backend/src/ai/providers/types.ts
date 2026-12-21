@@ -28,7 +28,7 @@ export type ChatCompletionResult = {
   toolCalls?: ToolCall[]
 }
 
-export type AiProviderId = 'ollama' | 'openai' | 'gemini' | 'anthropic'
+export type AiProviderId = 'ollama' | 'openai' | 'groq' | 'gemini' | 'anthropic'
 
 export interface AiProvider {
   readonly id: AiProviderId

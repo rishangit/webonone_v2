@@ -45,6 +45,7 @@ type SessionWorkflowTabProps = {
   canSellDuringSession: boolean
   sessionStepQueues?: Record<string, WorkflowStepQueueSnapshot | null> | null
   isPersonal: boolean
+  currentUserId?: string | null
   onSaleCompleted?: (customerEmail?: string | null) => void
 }
 
@@ -71,6 +72,7 @@ export function SessionWorkflowTab({
   canSellDuringSession,
   sessionStepQueues,
   isPersonal,
+  currentUserId,
   onSaleCompleted,
 }: SessionWorkflowTabProps) {
   const { t } = useTranslation('calendar')
@@ -122,7 +124,12 @@ export function SessionWorkflowTab({
         singleAttendeeToken={isDuration ? durationAttendeeToken : undefined}
         canComplete={
           isDuration
-            ? canOperateSession
+            ? canOperateSession ||
+              Boolean(
+                durationAttendeeToken &&
+                  currentUserId &&
+                  durationAttendeeToken.userId === currentUserId,
+              )
             : canOperateSession && (canManageSession || isAssignedStaff)
         }
         completingId={completingTokenId}

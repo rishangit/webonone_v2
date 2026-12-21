@@ -3,7 +3,6 @@ import {
   LIGHT_CANVAS_BASE,
   SHELL_CHROME_BG,
   SHELL_CHROME_BORDER,
-  deriveInputBackgroundHex,
   hslToHex,
   type ColorMode,
   type SemanticColors,
@@ -66,7 +65,7 @@ export function semanticColorsToVars(colors: SemanticColors, colorMode: ColorMod
     '--color-secondary-text': colors.secondaryText,
     '--color-shell': hslComponentsToHex(SHELL_CHROME_BG[colorMode]),
     '--color-shell-border': hslComponentsToHex(SHELL_CHROME_BORDER[colorMode]),
-    '--color-input': deriveInputBackgroundHex(colors.primary, colorMode),
+    '--color-input': 'transparent',
     '--color-focus': colors.focus,
     '--color-selection': colors.selection,
   }

@@ -12,6 +12,10 @@ import {
   ItemListEmpty,
   ItemListItem,
   ItemListMenu,
+  ItemListSubtitle,
+  ItemListTextStack,
+  ItemListTitle,
+  itemListRowBodyClassName,
   itemListThumbClassName,
   StatusTag,
 } from '@webonone/ui-kit'
@@ -105,21 +109,21 @@ export function CompaniesList({ items, updatingId, onStatusChange }: CompaniesLi
 
   function companyDetails(item: AdminCompany) {
     return (
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate font-medium">{item.name}</p>
+      <ItemListTextStack>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <ItemListTitle className="truncate">{item.name}</ItemListTitle>
           <StatusTag variant={item.status} />
         </div>
-        <p className="text-xs text-muted-foreground">
+        <ItemListSubtitle className="mt-0 line-clamp-1 text-xs">
           Registrant: {item.createdByUserId} · {formatLocaleDateTime(item.createdAt, i18n.language)}
-        </p>
-      </div>
+        </ItemListSubtitle>
+      </ItemListTextStack>
     )
   }
 
   function rowBody(item: AdminCompany) {
     return (
-      <div className="flex items-start gap-3">
+      <div className={itemListRowBodyClassName}>
         <ImagePreview
           src={item.logoUrl}
           alt={item.name}

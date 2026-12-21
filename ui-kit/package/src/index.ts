@@ -70,6 +70,9 @@ export {
   itemListCardImageClassName,
   itemListCardMediaClassName,
   itemListCardMenuOverlayClassName,
+  itemListCardTitleClassName,
+  itemListCardSubtitleClassName,
+  itemListCardBodyClassName,
 } from './collection-list/ItemListCollectionCard'
 export type { ItemListCollectionCardProps } from './collection-list/ItemListCollectionCard'
 export {
@@ -333,6 +336,9 @@ export {
   ItemList,
   ItemListItem,
   ItemListContent,
+  ItemListTitle,
+  ItemListSubtitle,
+  ItemListTextStack,
   ItemListMenu,
   ItemListStatus,
   ItemListEmpty,
@@ -345,6 +351,10 @@ export {
   itemListStatusClassName,
   itemListThumbClassName,
   itemListRowBodyClassName,
+  itemListTitleClassName,
+  itemListSubtitleClassName,
+  itemListMetaClassName,
+  itemListTextStackClassName,
 } from './components/ItemList'
 export type { ItemListMenuProps } from './components/ItemList'
 export { ConfirmItemList } from './components/ConfirmItemList'
@@ -400,6 +410,13 @@ export { ToastProvider } from './hooks/ToastProvider'
 export { useToast } from './hooks/useToast'
 export type { Toast } from './hooks/toast-context'
 export { RemainingTime, resolveRemainingTime } from './components/RemainingTime'
+export { SessionTimingText } from './components/SessionTimingText'
+export type { SessionTimingTextProps, SessionTimingTextVariant } from './components/SessionTimingText'
+export {
+  formatDueInLabel,
+  formatDelayedByLabel,
+  formatOverdueByLabel,
+} from './lib/sessionTimingLabel'
 export type {
   RemainingTimeKind,
   RemainingTimeLabels,

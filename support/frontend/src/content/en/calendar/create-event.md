@@ -14,4 +14,6 @@ summary: "Add an event from Calendar → Events and pick a service and time mode
 
 Service **time modes** (window / duration) control how sessions and tokens work. Create services first under [Data → Services](/docs/catalog/services).
 
-For **duration** services, if you book the same service again for the **same attendee** (same staff, space, and time of day), WebOnOne adds a **session** to the existing event instead of a second list card. Open that event → **Upcoming** or **Past** to see every session date.
+For **duration** services, repeat bookings for the **same attendee** still create one event row **per service**. On **Calendar → Events**, duration rows are **grouped by attendee** so you see one list card per customer (with every service name when they have more than one). Open the event → **Upcoming** or **Past** to see **all** session dates for that attendee across their duration services.
+
+Booking the **same service** again for the same attendee (same staff, space, and time of day) adds a **session** to that service’s event instead of a second card for that service.

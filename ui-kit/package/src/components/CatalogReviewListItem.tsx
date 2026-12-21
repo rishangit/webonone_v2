@@ -1,5 +1,11 @@
 import { ImagePreview } from './ImagePreview'
-import { ItemListContent, ItemListItem, itemListThumbClassName } from './ItemList'
+import {
+  ItemListContent,
+  ItemListItem,
+  ItemListSubtitle,
+  ItemListTitle,
+  itemListThumbClassName,
+} from './ItemList'
 import { StarRatingDisplay } from './StarRatingDisplay'
 import type { CatalogReviewListItemData } from './catalogReviewTypes'
 import type { StarRatingSize } from './starRatingSizes'
@@ -31,7 +37,7 @@ export function CatalogReviewListItem({
       <ItemListContent className="min-w-0 flex-1 gap-2">
         <div className="flex w-full flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <p className="text-sm font-semibold text-foreground">{reviewerName}</p>
+            <ItemListTitle>{reviewerName}</ItemListTitle>
             <StarRatingDisplay value={review.rating} size={starSize} label={ratingLabel} />
           </div>
           {review.createdAtLabel ? (
@@ -39,9 +45,11 @@ export function CatalogReviewListItem({
           ) : null}
         </div>
         {review.comment ? (
-          <p className="whitespace-pre-wrap text-sm text-foreground">{review.comment}</p>
+          <ItemListSubtitle className="mt-2 line-clamp-4 whitespace-pre-wrap text-foreground">
+            {review.comment}
+          </ItemListSubtitle>
         ) : (
-          <p className="text-sm text-muted-foreground">—</p>
+          <ItemListSubtitle>—</ItemListSubtitle>
         )}
       </ItemListContent>
     </ItemListItem>

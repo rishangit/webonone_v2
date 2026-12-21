@@ -104,7 +104,7 @@ function MultiSelect({
         <button
           {...triggerProps}
           className={cn(
-            'ui-shape-control flex min-h-10 w-full items-center gap-2 border border-input bg-transparent px-3 py-2 text-sm font-normal text-foreground disabled:cursor-not-allowed disabled:opacity-50',
+            'ui-shape-control ui-form-control flex min-h-10 w-full items-center gap-2 border border-input bg-transparent px-3 py-2 text-sm font-normal text-foreground disabled:cursor-not-allowed disabled:opacity-50',
             inputGroupFocusRingClassName,
             className,
           )}

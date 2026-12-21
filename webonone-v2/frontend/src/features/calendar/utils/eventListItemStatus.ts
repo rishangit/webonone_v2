@@ -1,4 +1,5 @@
 import type { CompanyEvent, CompanyEventOccurrence } from '@/features/calendar/types/event.types'
+import type { SessionWorkflowProgress } from '@/features/calendar/types/eventWorkflowProgress'
 
 export function isEventOccurrenceRow(
   item: CompanyEvent | CompanyEventOccurrence,
@@ -18,4 +19,13 @@ export function eventListSessionStatus(
     }
   }
   return undefined
+}
+
+export function eventListWorkflowProgress(
+  item: CompanyEvent | CompanyEventOccurrence,
+): SessionWorkflowProgress | null | undefined {
+  if (isEventOccurrenceRow(item)) {
+    return item.sessionWorkflowProgress
+  }
+  return item.listSessionStatus?.sessionWorkflowProgress
 }

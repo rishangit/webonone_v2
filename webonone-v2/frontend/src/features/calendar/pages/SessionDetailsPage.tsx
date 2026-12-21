@@ -164,7 +164,10 @@ export function SessionDetailsPage() {
   const actionError = useAppSelector((s) => s.sessionTokens.actionError)
   const lastAction = useAppSelector((s) => s.sessionTokens.lastAction)
   const checkIns = useAppSelector((s) => s.sessionCheckIns.items)
+  const canCheckIn = useAppSelector((s) => s.sessionCheckIns.canCheckIn)
+  const sessionCheckedIn = useAppSelector((s) => s.sessionCheckIns.checkedIn)
   const checkInActionStatus = useAppSelector((s) => s.sessionCheckIns.actionStatus)
+  const checkInActionError = useAppSelector((s) => s.sessionCheckIns.actionError)
   const [issueOpen, setIssueOpen] = useState(false)
   const [changeOpen, setChangeOpen] = useState(false)
   const [cancelBusy, setCancelBusy] = useState(false)
@@ -220,9 +223,26 @@ export function SessionDetailsPage() {
       dispatch(
         sessionTokensActions.fetchListRequested({ eventId, occurrenceDate }),
       )
+      if (checkInActionStatus === 'idle') {
+        toast({ title: t('sessionsList.toastCheckInSuccess') })
+      } else if (checkInActionStatus === 'error') {
+        toast({
+          title: t('sessionsList.toastCheckInFailed'),
+          description: checkInActionError ?? undefined,
+          variant: 'destructive',
+        })
+      }
     }
     lastCheckInActionStatus.current = checkInActionStatus
-  }, [checkInActionStatus, dispatch, eventId, occurrenceDate])
+  }, [
+    checkInActionError,
+    checkInActionStatus,
+    dispatch,
+    eventId,
+    occurrenceDate,
+    t,
+    toast,
+  ])
 
   useEffect(() => {
     if (workflowItems.some((item) => item.id === selectedWorkflowStepId)) return
@@ -783,6 +803,17 @@ export function SessionDetailsPage() {
 
   async function handleCompleteWorkflowStep(tokenId: string) {
     if (!eventId || !occurrenceDate) return
+    const token = displayTokens.find((entry) => entry.id === tokenId)
+    const checkInIndex =
+      token?.workflowProgress?.steps.findIndex((step) => step.kind === 'check_in') ?? -1
+    const atCheckIn =
+      checkInIndex >= 0 &&
+      (token?.workflowProgress?.currentIndex === -1 ||
+        token?.workflowProgress?.currentIndex === checkInIndex)
+    if (isPersonal && isDuration && atCheckIn) {
+      dispatch(sessionCheckInsActions.checkInRequested({ eventId, occurrenceDate }))
+      return
+    }
     setCompletingTokenId(tokenId)
     try {
       await sessionTokensApi.completeWorkflow(eventId, occurrenceDate, tokenId)
@@ -889,6 +920,25 @@ export function SessionDetailsPage() {
                     {t(`sessionStatus.${runStatus}`)}
                   </StatusTag>
                 </div>
+                {canCheckIn && eventId && occurrenceDate ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={checkInActionStatus === 'saving'}
+                    onClick={() =>
+                      dispatch(
+                        sessionCheckInsActions.checkInRequested({ eventId, occurrenceDate }),
+                      )
+                    }
+                  >
+                    {checkInActionStatus === 'saving'
+                      ? t('sessionDetail.step.completing')
+                      : t('sessionDetail.checkIn.action')}
+                  </Button>
+                ) : sessionCheckedIn ? (
+                  <StatusTag variant="verified">{t('sessionDetail.checkIn.already')}</StatusTag>
+                ) : null}
                 {formTemplateId && detail.attendeeUserId ? (
                   attendeeSubmissionId ? (
                     <div className="flex flex-wrap items-center gap-2">
@@ -1281,6 +1331,7 @@ export function SessionDetailsPage() {
               canSellDuringSession={canSellDuringSession}
               sessionStepQueues={sessionStepQueues}
               isPersonal={isPersonal}
+              currentUserId={currentUserId}
               onSaleCompleted={handleSaleCompleted}
             />
           )}

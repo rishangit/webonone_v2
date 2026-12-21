@@ -160,7 +160,7 @@ export function AiPlatformSettingsDialog({
             value={form.provider}
             onValueChange={(value) => {
               const provider = value as PlatformAiSettingsFormValues['provider']
-              if (provider !== 'ollama' && provider !== 'openai') return
+              if (provider !== 'ollama' && provider !== 'openai' && provider !== 'groq') return
               setForm((prev) => {
                 const defaults = defaultsForProvider(provider)
                 return {
@@ -205,11 +205,15 @@ export function AiPlatformSettingsDialog({
         </FormField>
         <FormField
           label={
-            form.provider === 'openai' ? t('ai.fields.apiKeyOpenAi') : t('ai.fields.apiKey')
+            form.provider === 'openai'
+              ? t('ai.fields.apiKeyOpenAi')
+              : form.provider === 'groq'
+                ? t('ai.fields.apiKeyGroq')
+                : t('ai.fields.apiKey')
           }
           htmlFor="ai-platform-api-key"
           error={fieldErrors.apiKey}
-          required={form.provider === 'openai'}
+          required={form.provider === 'openai' || form.provider === 'groq'}
         >
           <PasswordInput
             id="ai-platform-api-key"
@@ -220,7 +224,9 @@ export function AiPlatformSettingsDialog({
                 ? t('ai.fields.apiKeyPlaceholderSaved')
                 : form.provider === 'openai'
                   ? t('ai.fields.apiKeyPlaceholderOpenAi')
-                  : t('ai.fields.apiKeyPlaceholderOptional')
+                  : form.provider === 'groq'
+                    ? t('ai.fields.apiKeyPlaceholderGroq')
+                    : t('ai.fields.apiKeyPlaceholderOptional')
             }
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}

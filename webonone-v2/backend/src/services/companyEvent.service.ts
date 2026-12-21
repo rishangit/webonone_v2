@@ -42,12 +42,14 @@ import {
 } from './sessionTokenNotify.service.js'
 import { notifyAppointmentBooked } from './appointmentNotify.service.js'
 import {
+  buildSessionListWorkflowProgress,
   buildWorkflowProgress,
   resolveEffectiveWorkflowItemId,
   firstWorkflowItemId,
   loadWorkflowStepDefs,
   nextWorkflowState,
   type TokenWorkflowProgressDto,
+  type WorkflowStepDef,
 } from './tokenWorkflowProgress.js'
 import { computeWorkflowStepQueuesForService } from './sessionWorkflowQueue.js'
 import {
@@ -142,7 +144,10 @@ export type CompanyEventDto = {
     occurrenceDate: string
     runStatus: SessionRunStatus
     sessionIssue: SessionIssueKind | null
+    sessionWorkflowProgress?: TokenWorkflowProgressDto | null
   }
+  /** Duration events for the same attendee in this company (all services). */
+  attendeeGroupedEvents?: CompanyEventDto[]
 }
 
 export type EventTokenUserDto = {
@@ -177,6 +182,8 @@ export type CompanyEventOccurrenceDto = CompanyEventDto & {
   sessionIssue: SessionIssueKind
   /** Personal calendar — viewer is booked for this occurrence and has checked in. */
   viewerCheckedIn?: boolean
+  /** Service workflow steps and current step for list rows. */
+  sessionWorkflowProgress?: TokenWorkflowProgressDto | null
 }
 
 export type SessionTokenDto = {
@@ -1126,6 +1133,18 @@ async function finishDurationEventsForClient(
   )
 }
 
+async function attachAttendeeGroupedDurationEvents(
+  companyId: string,
+  event: CompanyEventDto,
+): Promise<CompanyEventDto> {
+  if (event.timeMode !== 'duration' || !event.attendeeUserId) return event
+  const siblingRows = await eventRepo.listDurationEventsForAttendee(companyId, event.attendeeUserId)
+  if (siblingRows.length <= 1) return event
+  const enriched = await enrichEventsWithServiceImages(companyId, siblingRows.map(mapEvent))
+  const attendeeGroupedEvents = await finishDurationEventsForClient(enriched)
+  return { ...event, attendeeGroupedEvents }
+}
+
 function durationEventHasOccurrenceOnDate(event: CompanyEventDto, occurrenceDate: string): boolean {
   return expandOccurrences(event, occurrenceDate, occurrenceDate).some(
     (row) => row.occurrenceDate === occurrenceDate,
@@ -1428,6 +1447,64 @@ function applyOccurrenceScheduleOverride(
   }
 }
 
+function occurrenceSessionKey(eventId: string, occurrenceDate: string): string {
+  return `${eventId}:${occurrenceDate}`
+}
+
+async function attachOccurrenceSessionWorkflow(
+  companyId: string,
+  occurrences: CompanyEventOccurrenceDto[],
+  from: string,
+  to: string,
+  runByKey: Map<string, sessionRunRepo.CompanyEventSessionRunRow>,
+): Promise<CompanyEventOccurrenceDto[]> {
+  if (occurrences.length === 0) return occurrences
+  const eventIds = [...new Set(occurrences.map((item) => item.id))]
+  const [tokenRows, checkInRows] = await Promise.all([
+    sessionTokenRepo.listTokensForEventsInRange(companyId, eventIds, from, to),
+    sessionCheckInRepo.listCheckInsForEventsInRange(companyId, eventIds, from, to),
+  ])
+  const tokensByKey = new Map<string, sessionTokenRepo.CompanyEventSessionTokenRow[]>()
+  for (const row of tokenRows) {
+    const key = occurrenceSessionKey(row.event_id, toDateOnly(row.occurrence_date))
+    const list = tokensByKey.get(key) ?? []
+    list.push(row)
+    tokensByKey.set(key, list)
+  }
+  const checkedInByKey = new Map<string, Set<string>>()
+  for (const row of checkInRows) {
+    const key = occurrenceSessionKey(row.event_id, toDateOnly(row.occurrence_date))
+    const set = checkedInByKey.get(key) ?? new Set<string>()
+    set.add(row.user_id)
+    checkedInByKey.set(key, set)
+  }
+
+  const serviceIds = [...new Set(occurrences.map((item) => item.serviceId))]
+  const defsByService = new Map<string, WorkflowStepDef[]>()
+  await Promise.all(
+    serviceIds.map(async (serviceId) => {
+      defsByService.set(serviceId, await loadWorkflowStepDefs(companyId, serviceId))
+    }),
+  )
+
+  return occurrences.map((item) => {
+    const key = occurrenceSessionKey(item.id, item.occurrenceDate)
+    const run = runByKey.get(key)
+    const sessionWorkflowProgress = buildSessionListWorkflowProgress(
+      defsByService.get(item.serviceId) ?? [],
+      {
+        tokens: tokensByKey.get(key) ?? [],
+        run: run
+          ? { status: run.status, currentTokenId: run.current_token_id }
+          : null,
+        checkedInUserIds: checkedInByKey.get(key) ?? new Set(),
+      },
+    )
+    if (!sessionWorkflowProgress) return item
+    return { ...item, sessionWorkflowProgress }
+  })
+}
+
 async function attachOccurrenceRunStatuses(
   occurrences: CompanyEventOccurrenceDto[],
   from: string,
@@ -1437,10 +1514,10 @@ async function attachOccurrenceRunStatuses(
   const eventIds = [...new Set(occurrences.map((item) => item.id))]
   const runs = await sessionRunRepo.listRunsForEventsInRange(eventIds, from, to)
   const runByKey = new Map(
-    runs.map((row) => [`${row.event_id}:${toDateOnly(row.occurrence_date)}`, row]),
+    runs.map((row) => [occurrenceSessionKey(row.event_id, toDateOnly(row.occurrence_date)), row]),
   )
   const withSchedule = occurrences.map((item) =>
-    applyOccurrenceScheduleOverride(item, runByKey.get(`${item.id}:${item.occurrenceDate}`)),
+    applyOccurrenceScheduleOverride(item, runByKey.get(occurrenceSessionKey(item.id, item.occurrenceDate))),
   )
   const companyId = withSchedule[0]?.companyId
   if (!companyId) return withSchedule
@@ -1466,7 +1543,7 @@ async function attachOccurrenceRunStatuses(
     ]),
   )
 
-  return withSchedule.map((item) => {
+  const withIssues = withSchedule.map((item) => {
     const displayName =
       staffNameById.get(item.effectiveStaffId) ??
       (item.effectiveStaffId === item.staffId ? item.staffDisplayName : item.staffDisplayName)
@@ -1485,6 +1562,8 @@ async function attachOccurrenceRunStatuses(
       }),
     }
   })
+
+  return attachOccurrenceSessionWorkflow(companyId, withIssues, from, to, runByKey)
 }
 
 function occurrenceCheckInKey(
@@ -1675,6 +1754,7 @@ async function attachSeriesListSessionStatus(
         occurrenceDate: occurrence.occurrenceDate,
         runStatus: occurrence.runStatus,
         sessionIssue: occurrence.sessionIssue ?? null,
+        sessionWorkflowProgress: occurrence.sessionWorkflowProgress ?? null,
       },
     }
   })
@@ -1909,6 +1989,9 @@ export async function getMyBookedEvent(userId: string, eventId: string): Promise
   if (!allowed) throw serviceError('Event not found', 404)
   const [enriched] = await enrichEventsWithServiceImages(row.company_id, [mapEvent(row)])
   let event = await finishEventDtoForClient(row.company_id, enriched!)
+  if (event.timeMode === 'duration') {
+    event = await attachAttendeeGroupedDurationEvents(row.company_id, event)
+  }
   if (event.timeMode !== 'window') {
     return event
   }
@@ -1997,7 +2080,8 @@ export async function getCompanyEvent(
           ),
         }
       : enriched!
-  return finishEventDtoForClient(companyId, base)
+  const finished = await finishEventDtoForClient(companyId, base)
+  return attachAttendeeGroupedDurationEvents(companyId, finished)
 }
 
 function normalizeEventSchedule(
@@ -3639,25 +3723,65 @@ async function resolveBookedCheckInSubject(
   return null
 }
 
+async function resolveSessionCheckInTarget(
+  companyId: string,
+  event: CompanyEventDto,
+  occurrenceDate: string,
+  viewer: EventViewer,
+  options: { selfOnly: boolean },
+): Promise<string | null> {
+  const self = await resolveBookedCheckInSubject(
+    companyId,
+    event,
+    occurrenceDate,
+    viewer.userId,
+  )
+  if (self) return self.userId
+  if (
+    !options.selfOnly &&
+    event.timeMode === 'duration' &&
+    event.attendeeUserId &&
+    (viewer.role === 'company_admin' || viewer.role === 'member')
+  ) {
+    return event.attendeeUserId
+  }
+  return null
+}
+
 async function buildCheckInsDto(
   companyId: string,
   event: CompanyEventDto,
   occurrenceDate: string,
-  userId: string,
+  viewer: EventViewer,
   options: { selfOnly: boolean },
 ): Promise<SessionCheckInsDto> {
-  const [rows, subject, existing] = await Promise.all([
-    sessionCheckInRepo.listCheckInsForSession(companyId, event.id, occurrenceDate),
-    resolveBookedCheckInSubject(companyId, event, occurrenceDate, userId),
-    sessionCheckInRepo.findCheckInByUser(companyId, event.id, occurrenceDate, userId),
-  ])
+  const rows = await sessionCheckInRepo.listCheckInsForSession(
+    companyId,
+    event.id,
+    occurrenceDate,
+  )
+  const targetUserId = await resolveSessionCheckInTarget(
+    companyId,
+    event,
+    occurrenceDate,
+    viewer,
+    options,
+  )
+  const existing = targetUserId
+    ? await sessionCheckInRepo.findCheckInByUser(
+        companyId,
+        event.id,
+        occurrenceDate,
+        targetUserId,
+      )
+    : null
   const rawItems = options.selfOnly
-    ? rows.filter((row) => row.user_id === userId).map(toCheckInDto)
+    ? rows.filter((row) => row.user_id === viewer.userId).map(toCheckInDto)
     : rows.map(toCheckInDto)
   const items = await hydrateCheckInDtos(rawItems)
   return {
     items,
-    canCheckIn: Boolean(subject) && !existing,
+    canCheckIn: Boolean(targetUserId) && !existing,
     checkedIn: Boolean(existing),
   }
 }
@@ -3794,7 +3918,7 @@ export async function listSessionCheckIns(
   viewer: EventViewer,
 ): Promise<SessionCheckInsDto> {
   const event = await assertValidSessionOccurrence(companyId, eventId, occurrenceDate, viewer)
-  return buildCheckInsDto(companyId, event, occurrenceDate, viewer.userId, { selfOnly: false })
+  return buildCheckInsDto(companyId, event, occurrenceDate, viewer, { selfOnly: false })
 }
 
 export async function listMySessionCheckIns(
@@ -3804,7 +3928,13 @@ export async function listMySessionCheckIns(
 ): Promise<SessionCheckInsDto> {
   await getMyBookedSessionDetail(userId, eventId, occurrenceDate)
   const event = await getMyBookedEvent(userId, eventId)
-  return buildCheckInsDto(event.companyId, event, occurrenceDate, userId, { selfOnly: true })
+  return buildCheckInsDto(
+    event.companyId,
+    event,
+    occurrenceDate,
+    { userId, role: 'member' },
+    { selfOnly: true },
+  )
 }
 
 export async function createSessionCheckIn(
@@ -3814,20 +3944,21 @@ export async function createSessionCheckIn(
   viewer: EventViewer,
 ): Promise<SessionCheckInsDto> {
   const event = await assertValidSessionOccurrence(companyId, eventId, occurrenceDate, viewer)
-  const subject = await resolveBookedCheckInSubject(
+  const targetUserId = await resolveSessionCheckInTarget(
     companyId,
     event,
     occurrenceDate,
-    viewer.userId,
+    viewer,
+    { selfOnly: false },
   )
-  if (!subject) {
+  if (!targetUserId) {
     throw serviceError('Only booked customers can check in to this session', 403)
   }
   const existing = await sessionCheckInRepo.findCheckInByUser(
     companyId,
     eventId,
     occurrenceDate,
-    viewer.userId,
+    targetUserId,
   )
   if (!existing) {
     await sessionCheckInRepo.insertCheckIn({
@@ -3835,20 +3966,20 @@ export async function createSessionCheckIn(
       companyId,
       eventId,
       occurrenceDate,
-      userId: subject.userId,
+      userId: targetUserId,
     })
     await repositionLateCheckInByWaitBalance(
       companyId,
       eventId,
       occurrenceDate,
-      subject.userId,
+      targetUserId,
     )
     await maybePromoteCheckedInWaitingToken(companyId, event, occurrenceDate)
     const token = await sessionTokenRepo.findTokenByUser(
       companyId,
       eventId,
       occurrenceDate,
-      subject.userId,
+      targetUserId,
     )
     if (token) {
       await maybeAdvanceTokenPastCheckIn(
@@ -3860,7 +3991,7 @@ export async function createSessionCheckIn(
       )
     }
   }
-  return buildCheckInsDto(companyId, event, occurrenceDate, viewer.userId, { selfOnly: false })
+  return buildCheckInsDto(companyId, event, occurrenceDate, viewer, { selfOnly: false })
 }
 
 export async function createMySessionCheckIn(
@@ -3916,5 +4047,11 @@ export async function createMySessionCheckIn(
       )
     }
   }
-  return buildCheckInsDto(event.companyId, event, occurrenceDate, userId, { selfOnly: true })
+  return buildCheckInsDto(
+    event.companyId,
+    event,
+    occurrenceDate,
+    { userId, role: 'member' },
+    { selfOnly: true },
+  )
 }

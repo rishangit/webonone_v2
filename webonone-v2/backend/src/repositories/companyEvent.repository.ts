@@ -273,6 +273,21 @@ export async function findDurationEventForMerge(
     .first()
 }
 
+/** Duration appointments for one attendee (any service) — grouped sessions UI. */
+export async function listDurationEventsForAttendee(
+  companyId: string,
+  attendeeUserId: string,
+): Promise<CompanyEventRow[]> {
+  return db<CompanyEventRow>('company_events')
+    .where({
+      company_id: companyId,
+      time_mode: 'duration',
+      attendee_user_id: attendeeUserId,
+    })
+    .orderBy('starts_on', 'desc')
+    .orderBy('start_time', 'asc')
+}
+
 export async function insertEvent(row: {
   id: string
   company_id: string

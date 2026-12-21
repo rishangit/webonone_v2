@@ -133,11 +133,12 @@
   },
   "ai": {
     "title": "AI assistant",
-    "description": "Connect Ollama Cloud or OpenAI for the in-app assistant.",
+    "description": "Connect Groq, Ollama Cloud, or OpenAI for the in-app assistant.",
     "setup": {
       "step1": "Create a free account at",
       "step2": "Open",
-      "step3": "Use Edit on this card, choose a provider, paste your API key, and save."
+      "step3": "Use Edit on this card, choose a provider, paste your API key, and save.",
+      "groq": "For Groq’s free cloud models, create a key at console.groq.com/keys, then choose Groq."
     },
     "configuredSummary": "Using model {{model}}. API key: {{hasKey}}.",
     "keySaved": "saved",
@@ -159,9 +160,11 @@
       "provider": "Provider",
       "apiKey": "Ollama Cloud API key",
       "apiKeyOpenAi": "OpenAI API key",
+      "apiKeyGroq": "Groq API key",
       "apiKeyRequired": "API key is required for first-time setup",
       "apiKeyPlaceholder": "Paste the full key from ollama.com/settings/keys (includes a dot)",
       "apiKeyPlaceholderOpenAi": "Paste your OpenAI API key (starts with sk-)",
+      "apiKeyPlaceholderGroq": "Paste your Groq API key from console.groq.com/keys",
       "apiKeyPlaceholderSaved": "Paste a new full key to replace the saved one",
       "apiKeyPlaceholderOptional": "Optional for local Ollama",
       "model": "Model",

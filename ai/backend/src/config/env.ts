@@ -38,7 +38,7 @@ const envSchema = z.object({
   DESIGN_ORIGIN: z.string().default('http://127.0.0.1:3019'),
   SUPPORT_ORIGIN: z.string().default('http://127.0.0.1:3021'),
   ALLOWED_ORIGINS: z.string().optional(),
-  AI_PROVIDER: z.enum(['ollama', 'openai', 'gemini', 'anthropic']).default('ollama'),
+  AI_PROVIDER: z.enum(['ollama', 'openai', 'groq', 'gemini', 'anthropic']).default('ollama'),
   AI_MODEL: z.string().default('llama3.2'),
   AI_PROVIDER_BASE_URL: z.string().default('http://127.0.0.1:11434'),
   AI_PROVIDER_API_KEY: z.string().optional(),

@@ -22,7 +22,13 @@ export function AiPlatformSettingsCard({ settings, canEdit, onEdit }: AiPlatform
       <ReadOnlyField label={t('ai.fields.model')} value={settings?.model} />
       <ReadOnlyField label={t('ai.fields.baseUrl')} value={settings?.baseUrl} />
       <ReadOnlyField
-        label={t('ai.fields.apiKey')}
+        label={
+          settings?.provider === 'openai'
+            ? t('ai.fields.apiKeyOpenAi')
+            : settings?.provider === 'groq'
+              ? t('ai.fields.apiKeyGroq')
+              : t('ai.fields.apiKey')
+        }
         value={
           settings?.hasApiKey ? formatSavedApiKeyHint(settings.apiKeyHint) : t('ai.keyMissing')
         }

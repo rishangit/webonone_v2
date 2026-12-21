@@ -1,6 +1,11 @@
 export { cn } from './lib/cn'
 export { isValidHexColor, normalizeHexColor } from './lib/normalizeHexColor'
 export { formatRemainingDuration } from './lib/formatRemainingDuration'
+export {
+  formatDueInLabel,
+  formatDelayedByLabel,
+  formatOverdueByLabel,
+} from './lib/sessionTimingLabel'
 export { Avatar, getAvatarInitials } from './components/Avatar'
 export type { AvatarProps } from './components/Avatar'
 export { AvatarGroup } from './components/AvatarGroup'

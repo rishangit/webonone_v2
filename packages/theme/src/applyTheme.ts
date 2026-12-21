@@ -11,7 +11,7 @@ import {
 } from './constants'
 import { persistAppliedTheme } from './themeSession'
 import {
-  deriveInputBackgroundHex,
+  deriveInputFocusBackgroundHex,
   deriveMenuBackgroundHex,
   hexToHslComponents,
   pickForegroundHex,
@@ -63,9 +63,10 @@ function applyLegacyBridge(semantic: SemanticColors, colorMode: ColorMode, root:
     deriveMenuBackgroundHex(semantic.surface, colorMode),
   )
   const menuSurface = `${menuBackgroundHsl} / ${MENU_SURFACE_OPACITY}`
-  const inputBackgroundHsl = hexToHslComponents(
-    deriveInputBackgroundHex(semantic.primary, colorMode),
+  const inputFocusBackgroundHsl = hexToHslComponents(
+    deriveInputFocusBackgroundHex(semantic.surface, colorMode),
   )
+  const inputFocusBackgroundOpacity = colorMode === 'light' ? 0.45 : 0.55
   const inputBorderOpacity = colorMode === 'light' ? 0.22 : 0.38
 
   root.style.setProperty('--background-base', canvasBase)
@@ -80,7 +81,14 @@ function applyLegacyBridge(semantic: SemanticColors, colorMode: ColorMode, root:
   root.style.setProperty('--popover-foreground', foregroundHsl)
   root.style.setProperty('--muted', `${backgroundHsl} / 0.42`)
   root.style.setProperty('--muted-foreground', mutedForegroundHsl)
-  root.style.setProperty('--input-background', inputBackgroundHsl)
+  root.style.setProperty(
+    '--input-background',
+    colorMode === 'light' ? '0 0% 100% / 0' : '0 0% 0% / 0',
+  )
+  root.style.setProperty(
+    '--input-background-focus',
+    `${inputFocusBackgroundHsl} / ${inputFocusBackgroundOpacity}`,
+  )
   root.style.setProperty('--input', `${primaryHsl} / ${inputBorderOpacity}`)
   root.style.setProperty('--border', borderHsl)
 

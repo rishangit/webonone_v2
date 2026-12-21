@@ -29,8 +29,14 @@ function pickPrimaryDurationEvent(group: CompanyEvent[]): CompanyEvent {
   return bySessions[0]!
 }
 
+function uniqueServiceNames(group: CompanyEvent[]): string[] {
+  return [...new Set(group.map((item) => item.serviceName))].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  )
+}
+
 /**
- * Series list: one row per duration service + attendee (matches backend merge).
+ * Series list: one row per duration attendee (all services), matching grouped sessions UI.
  * Occurrence-range lists are unchanged.
  */
 export function collapseDurationEventsForList(items: EventListItem[]): EventListItem[] {
@@ -46,7 +52,7 @@ export function collapseDurationEventsForList(items: EventListItem[]): EventList
       passthrough.push(item)
       continue
     }
-    const key = `${item.companyId}:${item.serviceId}:${item.attendeeUserId}`
+    const key = `${item.companyId}:${item.attendeeUserId}`
     const bucket = groups.get(key) ?? []
     bucket.push(item)
     groups.set(key, bucket)
@@ -54,7 +60,12 @@ export function collapseDurationEventsForList(items: EventListItem[]): EventList
 
   const collapsed: EventListItem[] = [...passthrough]
   for (const group of groups.values()) {
-    collapsed.push(pickPrimaryDurationEvent(group))
+    const primary = pickPrimaryDurationEvent(group)
+    const serviceNames = uniqueServiceNames(group)
+    collapsed.push({
+      ...primary,
+      attendeeGroupedServiceNames: serviceNames.length > 1 ? serviceNames : undefined,
+    })
   }
 
   return collapsed.sort((a, b) => {
@@ -62,8 +73,14 @@ export function collapseDurationEventsForList(items: EventListItem[]): EventList
     const rightDate = isEventOccurrenceRow(b) ? b.occurrenceDate : b.startsOn
     const byDate = rightDate.localeCompare(leftDate)
     if (byDate !== 0) return byDate
-    const leftName = a.serviceName
-    const rightName = b.serviceName
-    return leftName.localeCompare(rightName, undefined, { sensitivity: 'base' })
+    const leftKey =
+      !isEventOccurrenceRow(a) && a.attendeeDisplayName
+        ? a.attendeeDisplayName
+        : a.serviceName
+    const rightKey =
+      !isEventOccurrenceRow(b) && b.attendeeDisplayName
+        ? b.attendeeDisplayName
+        : b.serviceName
+    return leftKey.localeCompare(rightKey, undefined, { sensitivity: 'base' })
   })
 }

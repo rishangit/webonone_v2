@@ -4,7 +4,7 @@ import type { CatalogListQuery, PaginatedResult } from '@webonone/store-kit'
 
 export type AiSettingsResponse = {
   configured: boolean
-  provider: 'ollama' | 'openai' | 'gemini' | 'anthropic'
+  provider: 'ollama' | 'openai' | 'groq' | 'gemini' | 'anthropic'
   model: string
   baseUrl: string
   timeoutMs: number

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   CatalogRatingSummary,
+  cn,
   CollectionListView,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -12,6 +13,10 @@ import {
   ItemListEmpty,
   ItemListItem,
   ItemListMenu,
+  ItemListSubtitle,
+  ItemListTextStack,
+  ItemListTitle,
+  itemListRowBodyClassName,
   itemListThumbClassName,
   PriceDisplay,
   StatusTag,
@@ -418,9 +423,9 @@ export function CompanyCatalogItemsList({
     const showVariant = options?.showVariant ?? true
     const showServiceMeta = options?.showServiceMeta ?? true
     return (
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{item.displayName}</span>
+      <ItemListTextStack>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <ItemListTitle>{item.displayName}</ItemListTitle>
           <CatalogItemStatusTag status={item.webPublishStatus} />
           <StatusTag variant="verified">{t(`binding.${item.bindingMode}`)}</StatusTag>
           {item.libraryUnavailable ? (
@@ -428,7 +433,7 @@ export function CompanyCatalogItemsList({
           ) : null}
         </div>
         {item.displayDescription ? (
-          <p className="line-clamp-2 text-sm text-muted-foreground">{item.displayDescription}</p>
+          <ItemListSubtitle>{item.displayDescription}</ItemListSubtitle>
         ) : null}
         {showRatings ? renderItemRating(item) : null}
         {kind === 'products' && item.libraryEntityId && !item.libraryUnavailable && showVariant ? (
@@ -445,7 +450,7 @@ export function CompanyCatalogItemsList({
         {kind === 'services' && showServiceMeta ? (
           <CompanyCatalogServiceListMeta item={item} className="mt-2" showPrice={showPrice} />
         ) : null}
-      </div>
+      </ItemListTextStack>
     )
   }
 
@@ -496,11 +501,10 @@ export function CompanyCatalogItemsList({
   function rowBody(item: HydratedCatalogItem) {
     return (
       <div
-        className={
-          kind === 'products' || kind === 'services'
-            ? 'flex w-full items-stretch gap-3'
-            : 'flex w-full items-start gap-3'
-        }
+        className={cn(
+          itemListRowBodyClassName,
+          kind === 'products' || kind === 'services' ? 'items-stretch' : undefined,
+        )}
       >
         {showThumbnails ? (
           <ImagePreview

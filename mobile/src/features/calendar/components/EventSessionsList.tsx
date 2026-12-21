@@ -6,8 +6,8 @@ import {
   ItemListContent,
   ItemListEmpty,
   ItemListItem,
+  formatOverdueByLabel,
   RemainingTime,
-  resolveRemainingTime,
   StatusTag,
   type StatusTagVariant,
 } from '@webonone/mobile-ui'
@@ -21,6 +21,8 @@ import type {
   SessionRunStatus,
   SessionScheduleChangeKind,
 } from '@/features/calendar/types/event.types'
+import { classifyEventSessionListTab } from '@/features/calendar/utils/eventSessionListTab'
+import { sessionOverdueNotStartedDuration } from '@/features/calendar/utils/sessionOverdueNotStarted'
 import { expandEventOccurrences } from '@/features/calendar/utils/expandEventOccurrences'
 import { parseYmd } from '@/features/calendar/utils/dateYmd'
 import { formatCalendarYmd } from '@/shared/utils/formatDisplayDate'
@@ -152,15 +154,14 @@ export function EventSessionsList({
 
   const upcoming: CompanyEventOccurrence[] = []
   const past: CompanyEventOccurrence[] = []
+  const durationPastStartDelay = event.timeMode === 'duration'
+  const pastStartUnstarted = durationPastStartDelay ? 'delayed' : 'due'
+  const delayedByLabel = (duration: string) => `Delayed · ${duration}`
+  const overdueByLabel = (duration: string) => `Overdue · ${duration}`
+
   for (const session of sessions) {
-    const timing = resolveRemainingTime(
-      session.start,
-      session.end,
-      now,
-      { ended: 'Ended', due: 'Due' },
-      session.runStatus ?? 'scheduled',
-    )
-    if (timing.kind === 'ended') past.push(session)
+    const placement = classifyEventSessionListTab(session, now, event.timeMode)
+    if (placement === 'past') past.push(session)
     else upcoming.push(session)
   }
   upcoming.sort((a, b) => a.start.localeCompare(b.start))
@@ -198,6 +199,11 @@ export function EventSessionsList({
         <ItemList>
           {rows.map((session) => {
             const runStatus = session.runStatus ?? 'scheduled'
+            const overdueDuration = sessionOverdueNotStartedDuration(session, now)
+            const overdueLabel =
+              overdueDuration && listTab === 'past'
+                ? formatOverdueByLabel(overdueDuration, overdueByLabel)
+                : null
             return (
               <ItemListItem key={session.occurrenceDate}>
                 <Pressable
@@ -236,9 +242,12 @@ export function EventSessionsList({
                       end={session.end}
                       now={now}
                       runStatus={runStatus}
-                      labels={{ due: 'Due' }}
+                      labels={{ due: 'Due', delayedBy: delayedByLabel }}
+                      pastStartUnstarted={pastStartUnstarted}
                       appearance="plain"
                     />
+                  ) : overdueLabel ? (
+                    <Body className="text-xs font-semibold text-destructive">{overdueLabel}</Body>
                   ) : null}
                 </View>
               </ItemListItem>

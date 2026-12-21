@@ -43,7 +43,7 @@ type AssignedDurationUser = {
 
 /** Duration events show the assigned attendee. Specific-time token sessions do not. */
 function assignedDurationUser(
-  item: CompanyEvent,
+  item: EventListRow,
   sessionUser: SessionIdentityProfile | null | undefined,
 ): AssignedDurationUser | null {
   if (item.timeMode !== 'duration') return null
@@ -58,6 +58,25 @@ function assignedDurationUser(
 }
 
 type EventListRow = CompanyEvent | CompanyEventOccurrence
+
+function hasMultiServiceAttendeeGroup(item: EventListRow): boolean {
+  return (
+    !isEventOccurrenceRow(item) && (item.attendeeGroupedServiceNames?.length ?? 0) > 1
+  )
+}
+
+function listRowTitle(item: EventListRow, sessionUser: SessionIdentityProfile | null | undefined): string {
+  if (hasMultiServiceAttendeeGroup(item)) {
+    const user = assignedDurationUser(item, sessionUser)
+    if (user) return user.displayName
+  }
+  return item.serviceName
+}
+
+function listRowServicesSubtitle(item: EventListRow): string | null {
+  if (!hasMultiServiceAttendeeGroup(item)) return null
+  return item.attendeeGroupedServiceNames!.join(', ')
+}
 
 function formatListItemWhen(item: EventListRow, language: string): string {
   if (isEventOccurrenceRow(item)) {
@@ -118,14 +137,21 @@ export function EventsList({
         header: t('events.columnService'),
         sortable: true,
         compare: (a: EventListRow, b: EventListRow) =>
-          a.serviceName.localeCompare(b.serviceName, undefined, { sensitivity: 'base' }),
+          listRowTitle(a, sessionUser).localeCompare(listRowTitle(b, sessionUser), undefined, {
+            sensitivity: 'base',
+          }),
         cell: (item: EventListRow) => (
           <button
             type="button"
             className="rounded-md text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => openRow(item)}
           >
-            {item.serviceName}
+            <span className="block">{listRowTitle(item, sessionUser)}</span>
+            {listRowServicesSubtitle(item) ? (
+              <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                {listRowServicesSubtitle(item)}
+              </span>
+            ) : null}
           </button>
         ),
       },
@@ -211,7 +237,7 @@ export function EventsList({
   function renderRowMenu(item: EventListRow) {
     const openEvent = () => navigate(`/calendar/events/${item.id}`)
     return (
-      <ItemListMenu ariaLabel={t('actionsFor', { name: item.serviceName })}>
+      <ItemListMenu ariaLabel={t('actionsFor', { name: listRowTitle(item, sessionUser) })}>
         <DropdownMenuItem onSelect={() => openRow(item)}>
           {sessionFilterActive && isEventOccurrenceRow(item)
             ? t('events.viewSession')
@@ -237,19 +263,48 @@ export function EventsList({
     )
   }
 
-  function eventDetails(item: EventListRow) {
+  function eventCardHeroImage(item: EventListRow) {
+    const user = assignedDurationUser(item, sessionUser)
+    if (user) {
+      return (
+        <ImagePreview
+          src={user.avatarUrl}
+          alt={user.displayName}
+          mode="view"
+          className={itemListCardImageClassName}
+        />
+      )
+    }
+    return (
+      <ImagePreview
+        src={item.serviceImageUrl}
+        alt={item.serviceName}
+        mode="view"
+        className={itemListCardImageClassName}
+      />
+    )
+  }
+
+  function eventDetails(item: EventListRow, options?: { hideAssignedUserRow?: boolean }) {
     const user = assignedDurationUser(item, sessionUser)
     const listStatus = eventListSessionStatus(item)
+    const multiService = hasMultiServiceAttendeeGroup(item)
+    const showAssignedUserRow = user && !options?.hideAssignedUserRow && !multiService
+    const title = listRowTitle(item, sessionUser)
+    const servicesSubtitle = listRowServicesSubtitle(item)
     return (
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate font-medium text-foreground">{item.serviceName}</p>
+          <p className="truncate font-medium text-foreground">{title}</p>
           <EventListSessionStatusTag status={listStatus} t={t} className="shrink-0" />
         </div>
+        {servicesSubtitle ? (
+          <p className="truncate text-xs text-muted-foreground">{servicesSubtitle}</p>
+        ) : null}
         <p className="truncate text-xs text-muted-foreground">
           {t('staffLabel', { name: item.staffDisplayName })}
         </p>
-        {user ? (
+        {showAssignedUserRow ? (
           <div className="flex min-w-0 items-center gap-2">
             <ImagePreview
               src={user.avatarUrl}
@@ -259,6 +314,9 @@ export function EventsList({
             />
             <p className="truncate text-xs text-foreground">{user.displayName}</p>
           </div>
+        ) : null}
+        {user && options?.hideAssignedUserRow ? (
+          <p className="truncate text-xs text-foreground">{user.displayName}</p>
         ) : null}
         <p className="truncate text-xs text-muted-foreground">
           {formatListItemWhen(item, i18n.language)}
@@ -306,22 +364,33 @@ export function EventsList({
             {renderRowMenu(item)}
           </ItemListItem>
         )}
-        renderCard={(item) => (
-          <ItemListCollectionCard
-            image={
-              <ImagePreview
-                src={item.serviceImageUrl}
-                alt={item.serviceName}
-                mode="view"
-                className={itemListCardImageClassName}
-              />
-            }
-            menu={renderRowMenu(item)}
-            onBodyClick={() => openRow(item)}
-          >
-            {eventDetails(item)}
-          </ItemListCollectionCard>
-        )}
+        renderCard={(item) => {
+          const durationWithUser =
+            assignedDurationUser(item, sessionUser) !== null &&
+            !hasMultiServiceAttendeeGroup(item)
+          const details = eventDetails(item, { hideAssignedUserRow: durationWithUser })
+          return (
+            <ItemListCollectionCard
+              image={eventCardHeroImage(item)}
+              menu={renderRowMenu(item)}
+              onBodyClick={() => openRow(item)}
+            >
+              {durationWithUser ? (
+                <div className="flex items-start gap-3">
+                  <ImagePreview
+                    src={item.serviceImageUrl}
+                    alt={item.serviceName}
+                    mode="view"
+                    className={itemListThumbClassName}
+                  />
+                  <div className="min-w-0 flex-1">{details}</div>
+                </div>
+              ) : (
+                details
+              )}
+            </ItemListCollectionCard>
+          )
+        }}
       />
       {canManage ? (
         <PlatformAlertConfirmDialog

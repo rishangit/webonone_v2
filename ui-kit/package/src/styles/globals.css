@@ -125,8 +125,8 @@
     --accent: 240 5% 96%;
     --accent-foreground: 0 0% 10%;
     --border: 240 6% 90%;
-    --input-background: 221 60% 97%;
-    --input-background-focus: 221 58% 92%;
+    --input-background: 0 0% 100% / 0;
+    --input-background-focus: 240 5% 96% / 0.45;
     --input: 232 75% 55% / 0.22;
     /* Leftover rounding; signature shape is clip-path (.ui-shape-*) */
     --radius: 0.125rem;
@@ -219,8 +219,8 @@
     --accent: 240 4% 16%;
     --accent-foreground: 0 0% 98%;
     --border: 240 4% 16%;
-    --input-background: 221 35% 17%;
-    --input-background-focus: 221 35% 13%;
+    --input-background: 0 0% 0% / 0;
+    --input-background-focus: 240 4% 16% / 0.55;
     --input: 232 75% 55% / 0.38;
     --popover: 215 28% 24% / 0.94;
     --menu-bg: 215 28% 24% / 0.94;
@@ -995,12 +995,12 @@
   }
 
   /** Form controls — slightly darker fill on focus (replaces ring in borderless high-tech). */
-  [data-ui-theme='high-tech'] .ui-shape-control.bg-input-background {
+  [data-ui-theme='high-tech'] .ui-shape-control.ui-form-control {
     transition: background-color 0.15s ease;
   }
 
   [data-ui-theme='high-tech']
-    .ui-shape-control.bg-input-background:is(:focus-visible, :focus-within):not(:disabled):not(
+    .ui-shape-control.ui-form-control:is(:focus-visible, :focus-within):not(:disabled):not(
       [disabled]
     ) {
     background-color: hsl(var(--input-background-focus)) !important;
@@ -1213,7 +1213,7 @@
   }
 
   .item-list-row:hover {
-    box-shadow: 0 2px 8px hsl(var(--accent-primary) / 0.22);
+    box-shadow: 0 4px 14px hsl(var(--accent-primary) / 0.2);
   }
 
   /** Status / time tags — colored label text only (no pill background or border). */

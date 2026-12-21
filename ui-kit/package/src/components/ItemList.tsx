@@ -15,11 +15,25 @@ import { Button } from './Button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './DropdownMenu'
 
 /** List container — vertical padding and small gap between separate row cards */
-export const itemListClassName = 'flex flex-col gap-2 py-4'
+export const itemListClassName = 'flex flex-col gap-2.5 py-4'
 
 /** Shared row surface — glass fill, hover shadow, row padding */
 export const itemListRowSurfaceClassName =
-  'group flex items-start gap-3 glass-card item-list-row p-2 text-sm text-foreground'
+  'group flex items-start gap-3.5 glass-card item-list-row px-3.5 py-3 text-sm text-foreground'
+
+/** Primary line in a list row (entity name, title). */
+export const itemListTitleClassName =
+  'text-[0.9375rem] font-semibold leading-snug tracking-tight text-foreground'
+
+/** Secondary line — description, metadata (clamps to two lines). */
+export const itemListSubtitleClassName =
+  'mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground'
+
+/** Tertiary meta (counts, refs, single-line hints). */
+export const itemListMetaClassName = 'text-xs font-medium leading-none text-muted-foreground'
+
+/** Stack title + subtitle with consistent vertical rhythm inside `ItemListContent`. */
+export const itemListTextStackClassName = 'flex min-w-0 flex-1 flex-col gap-0.5'
 
 /** Classic row — single element with small panel chamfer */
 export const itemListRowClassName = cn(itemListRowSurfaceClassName, shapePanelSmClassName)
@@ -28,16 +42,17 @@ export const itemListRowClassName = cn(itemListRowSurfaceClassName, shapePanelSm
 export const itemListMenuClassName = 'shrink-0 self-start'
 
 /** Status / verification chip — top-right of the row, before ItemListMenu */
-export const itemListStatusClassName = 'shrink-0 self-start'
+export const itemListStatusClassName =
+  'flex shrink-0 flex-col items-end gap-1 self-start text-right'
 
 /** Leading entity image in a list row (logo, avatar, catalog thumb) — pinned to top. */
 export const itemListThumbClassName = cn(
   shapeImageFlushClassName,
-  'h-14 w-14 shrink-0 self-start rounded-md',
+  'h-12 w-12 shrink-0 self-start overflow-hidden rounded-lg ring-1 ring-border/50 sm:h-14 sm:w-14',
 )
 
 /** Inner row body when image + text share one clickable area inside ItemListContent. */
-export const itemListRowBodyClassName = 'flex w-full items-start gap-3'
+export const itemListRowBodyClassName = 'flex w-full items-start gap-3.5'
 
 /** Selected / active row — stronger border + selected surface */
 export const itemListRowActiveClassName = 'border-primary bg-[var(--color-selection)]'
@@ -92,6 +107,18 @@ function ItemListContent({ className, ...props }: React.HTMLAttributes<HTMLDivEl
   return <div className={cn('min-w-0 flex-1', className)} {...props} />
 }
 
+function ItemListTitle({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
+  return <p className={cn(itemListTitleClassName, className)} {...props} />
+}
+
+function ItemListSubtitle({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
+  return <p className={cn(itemListSubtitleClassName, className)} {...props} />
+}
+
+function ItemListTextStack({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn(itemListTextStackClassName, className)} {...props} />
+}
+
 export interface ItemListMenuProps {
   children: React.ReactNode
   /** Include the item name when possible, e.g. `Actions for ${name}` */
@@ -136,4 +163,14 @@ function ItemListStatus({ className, ...props }: React.HTMLAttributes<HTMLDivEle
   return <div className={cn(itemListStatusClassName, className)} {...props} />
 }
 
-export { ItemList, ItemListItem, ItemListContent, ItemListMenu, ItemListStatus, ItemListEmpty }
+export {
+  ItemList,
+  ItemListItem,
+  ItemListContent,
+  ItemListTitle,
+  ItemListSubtitle,
+  ItemListTextStack,
+  ItemListMenu,
+  ItemListStatus,
+  ItemListEmpty,
+}

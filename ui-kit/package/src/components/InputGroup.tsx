@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '../lib/utils'
-import { inputGroupFocusRingClassName } from './Input'
+import { inputControlSurfaceClassName, inputGroupFocusRingClassName } from './Input'
 
 interface InputGroupProps extends React.HTMLAttributes<HTMLDivElement> {
   invalid?: boolean
@@ -14,7 +14,8 @@ const InputGroup = React.forwardRef<HTMLDivElement, InputGroupProps>(
       <div
         ref={ref}
         className={cn(
-          'ui-shape-control flex h-10 w-full items-center gap-2 overflow-hidden border border-input bg-input-background px-3 transition-colors hover:border-primary/40',
+          'flex h-10 w-full items-center gap-2 overflow-hidden px-3',
+          inputControlSurfaceClassName,
           inputGroupFocusRingClassName,
           isInvalid && 'border-destructive focus-within:ring-destructive/30',
           className,

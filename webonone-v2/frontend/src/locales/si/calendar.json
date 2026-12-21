@@ -72,6 +72,15 @@
     "title": "සිදුවීම",
     "description": "සිදුවීම් විස්තර",
     "pageDescription": "සමාගම් දින දසුන් සිදුවීම් විස්තර.",
+    "groupedAttendeeDescription": "මෙම attendee සඳහා සියලු duration සැසි — සේවාවන් කිහිපයක් හරහා.",
+    "groupedServicesDescription": "මෙම සමාගමේ මෙම attendee සඳහා වෙන්කළ සේවාවන්.",
+    "focusSession": {
+      "title": "සැසිය",
+      "description": "{{date}} දින මෙම attendee සඳහා සැසි.",
+      "noDateDescription": "මෙම attendee සඳහා සැසි.",
+      "empty": "සැසි තවම නැහැ.",
+      "openSession": "විවෘත කරන්න"
+    },
     "pendingAppointmentsTitle": "වෙබ් වෙන්කිරීම් අනුමැතිය අවශ්‍යයි",
     "pendingAppointmentsDescription": "සැසි {{count}} ක් pending — අනුමත කිරීමට සමාගමේ හිමිකරු හෝ පවරන ලද කාර්ය මණ්ඩලය.",
     "pendingAppointmentsCustomer": "ඔබේ වෙන්කිරීම සමාගමේ තහවුරු කිරීම බලාපොරොත්තු වේ.",
@@ -144,6 +153,8 @@
     "emptyPast": "තවම අතීත සැසි නැත.",
     "confirmAppointment": "අනුමත කරන්න",
     "menuAria": "{{date}} සැසි සඳහා ක්‍රියා",
+    "toastCheckInSuccess": "චෙක්-ඉන් සම්පූර්ණයි",
+    "toastCheckInFailed": "චෙක්-ඉන් කිරීමට නොහැකි විය",
     "toastStartSuccess": "සැසිය ආරම්භ විය",
     "toastStartFailed": "සැසිය ආරම්භ කිරීම අසාර්ථක විය",
     "toastEndSuccess": "සැසිය අවසන් විය",
@@ -161,7 +172,7 @@
       "date": "සැසි දිනය",
       "datePlaceholder": "YYYY-MM-DD",
       "hint": "මෙම සිදුවීමේ වේලා කවුළුව ({{time}}) භාවිතා වේ. කාර්ය මණ්ඩල/ඉඩම් ගැටුම් පරීක්ෂා කෙරේ.",
-      "hintMerge": "සැසි service සහ attendee අනුව සමූහ කෙරේ. දිනය සහ වේලාව මෙම සිදුවීමේ අනෙක් සැසිවලට වෙනස් වීමට පුළුවන්.",
+      "hintMerge": "සැසි attendee අනුව සමූහ කෙරේ. Upcoming සහ Past ටැබ් වලින් ඔවුන්ගේ duration සේවා සියල්ලේ සැසි දින පෙන්වයි.",
       "startTime": "ආරම්භ වේලාව",
       "endTime": "අවසන් වේලාව",
       "invalidTime": "ආරම්භ/අවසන් වේලාව HH:mm ආකෘතියෙන් ලියන්න",
@@ -196,7 +207,8 @@
   },
   "timing": {
     "ended": "අවසන් විය",
-    "due": "නියමිතයි"
+    "due": "නියමිතයි",
+    "overdueBy": "ප්‍රමාද · {{duration}}"
   },
   "sessionStatus": {
     "pending": "අනුමැතිය බලාපොරොත්තුවෙන්",

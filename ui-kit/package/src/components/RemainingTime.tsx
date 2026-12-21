@@ -1,6 +1,7 @@
 import { cva } from 'class-variance-authority'
 import { cn } from '../lib/utils'
 import { formatRemainingDuration } from '../lib/formatRemainingDuration'
+import { formatDelayedByLabel } from '../lib/sessionTimingLabel'
 
 const remainingTimeVariants = cva(
   'inline-flex shrink-0 self-center items-center text-xs font-semibold tabular-nums',
@@ -13,6 +14,7 @@ const remainingTimeVariants = cva(
       kind: {
         upcoming: '',
         current: '',
+        delayed: '',
         ended: '',
       },
     },
@@ -29,6 +31,11 @@ const remainingTimeVariants = cva(
       },
       {
         appearance: 'chip',
+        kind: 'delayed',
+        className: 'text-destructive',
+      },
+      {
+        appearance: 'chip',
         kind: 'ended',
         className: 'font-normal text-muted-foreground',
       },
@@ -44,6 +51,11 @@ const remainingTimeVariants = cva(
       },
       {
         appearance: 'plain',
+        kind: 'delayed',
+        className: 'font-semibold text-destructive',
+      },
+      {
+        appearance: 'plain',
         kind: 'ended',
         className: 'font-normal text-muted-foreground',
       },
@@ -55,7 +67,7 @@ const remainingTimeVariants = cva(
   },
 )
 
-export type RemainingTimeKind = 'upcoming' | 'current' | 'ended'
+export type RemainingTimeKind = 'upcoming' | 'current' | 'delayed' | 'ended'
 
 export type RemainingTimeRunStatus = 'pending' | 'scheduled' | 'started' | 'ended'
 
@@ -66,8 +78,10 @@ export type RemainingTimeState = {
 
 export type RemainingTimeLabels = {
   ended?: string
-  /** Shown when clock start has passed but the session run is still not started. */
+  /** Generic label when start passed but run not started (window / default lists). */
   due?: string
+  /** Full label when `pastStartUnstarted` is `delayed`; receives duration e.g. `12min`. */
+  delayedBy?: (duration: string) => string
 }
 
 export type RemainingTimeProps = {
@@ -80,6 +94,12 @@ export type RemainingTimeProps = {
    */
   runStatus?: RemainingTimeRunStatus
   labels?: RemainingTimeLabels
+  /**
+   * When the run is still not started but the scheduled start has passed:
+   * - `due` — show generic Due label (default)
+   * - `delayed` — show overdue duration (duration appointments)
+   */
+  pastStartUnstarted?: 'due' | 'delayed'
   /** `chip` = semantic colored tag text; `plain` = primary/muted text without variant hues. */
   appearance?: 'chip' | 'plain'
   className?: string
@@ -91,6 +111,7 @@ export function resolveRemainingTime(
   now: Date = new Date(),
   labels?: RemainingTimeLabels,
   runStatus?: RemainingTimeRunStatus,
+  pastStartUnstarted: 'due' | 'delayed' = 'due',
 ): RemainingTimeState {
   const endedLabel = labels?.ended ?? 'Ended'
   const dueLabel = labels?.due ?? 'Due'
@@ -106,11 +127,19 @@ export function resolveRemainingTime(
     return { kind: 'ended', label: endedLabel }
   }
 
-  // Not started: never treat the window as "in progress" — countdown to start, or Due.
-  if (runStatus === 'pending' || runStatus === 'scheduled') {
+  const notStarted = runStatus === 'pending' || runStatus === 'scheduled'
+
+  if (notStarted) {
     if (nowMs < start.getTime()) {
       const remaining = formatRemainingDuration(start.getTime() - nowMs)
       return { kind: 'upcoming', label: remaining || dueLabel }
+    }
+    if (pastStartUnstarted === 'delayed') {
+      const overdue = formatRemainingDuration(nowMs - start.getTime())
+      return {
+        kind: 'delayed',
+        label: formatDelayedByLabel(overdue || '1min', labels?.delayedBy),
+      }
     }
     if (nowMs < end.getTime()) {
       return { kind: 'upcoming', label: dueLabel }
@@ -118,7 +147,6 @@ export function resolveRemainingTime(
     return { kind: 'ended', label: endedLabel }
   }
 
-  // Started (or unknown status): clock-based current / upcoming / ended.
   if (nowMs >= start.getTime() && nowMs < end.getTime()) {
     const remaining = formatRemainingDuration(end.getTime() - nowMs)
     return { kind: 'current', label: remaining || endedLabel }
@@ -138,10 +166,18 @@ function RemainingTime({
   now,
   runStatus,
   labels,
+  pastStartUnstarted = 'due',
   appearance = 'chip',
   className,
 }: RemainingTimeProps) {
-  const timing = resolveRemainingTime(start, end, now, labels, runStatus)
+  const timing = resolveRemainingTime(
+    start,
+    end,
+    now,
+    labels,
+    runStatus,
+    pastStartUnstarted,
+  )
 
   return (
     <span

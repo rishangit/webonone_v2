@@ -195,8 +195,26 @@ export function EventDetailScreen({ eventId }: { eventId: string }) {
                   canEdit={canEdit && isDuration}
                   onEdit={isDuration ? () => setDialog({ initialStep: 2 }) : undefined}
                 >
-                  <ReadOnlyField label="Name" value={event?.attendeeDisplayName ?? '—'} />
-                  <ReadOnlyField label="Email" value={event?.attendeeEmail ?? '—'} />
+                  {isDuration ? (
+                    <View className="flex-row items-center gap-3">
+                      <ImagePreview
+                        src={event?.attendeeImageUrl}
+                        alt={event?.attendeeDisplayName ?? 'Attendee'}
+                        className="h-12 w-12 rounded-md"
+                      />
+                      <View className="min-w-0 flex-1 gap-0.5">
+                        <Body className="font-semibold">
+                          {event?.attendeeDisplayName?.trim() || '—'}
+                        </Body>
+                        <Muted>{event?.attendeeEmail?.trim() || 'No email'}</Muted>
+                      </View>
+                    </View>
+                  ) : (
+                    <>
+                      <ReadOnlyField label="Name" value={event?.attendeeDisplayName ?? '—'} />
+                      <ReadOnlyField label="Email" value={event?.attendeeEmail ?? '—'} />
+                    </>
+                  )}
                 </EditableSectionCard>
               ) : null}
 

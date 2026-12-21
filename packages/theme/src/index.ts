@@ -43,6 +43,7 @@ export {
   deriveDarkenedHex,
   deriveDarkBrandTextHex,
   deriveInputBackgroundHex,
+  deriveInputFocusBackgroundHex,
   deriveMenuBackgroundHex,
   deriveLightBrandTextHex,
   ensureContrast,

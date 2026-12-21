@@ -34,6 +34,25 @@ export async function listTokensForSession(
     ])
 }
 
+export async function listTokensForEventsInRange(
+  companyId: string,
+  eventIds: string[],
+  from: string,
+  to: string,
+): Promise<CompanyEventSessionTokenRow[]> {
+  if (eventIds.length === 0) return []
+  return db<CompanyEventSessionTokenRow>('company_event_session_tokens')
+    .where({ company_id: companyId })
+    .whereIn('event_id', eventIds)
+    .whereBetween('occurrence_date', [from, to])
+    .orderBy([
+      { column: 'event_id', order: 'asc' },
+      { column: 'occurrence_date', order: 'asc' },
+      { column: 'call_order', order: 'asc' },
+      { column: 'token_number', order: 'asc' },
+    ])
+}
+
 export async function getMaxTokenNumber(
   companyId: string,
   eventId: string,

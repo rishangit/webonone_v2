@@ -133,11 +133,12 @@
   },
   "ai": {
     "title": "AI සහායක",
-    "description": "යෙදුම් සහායක සඳහා Ollama Cloud හෝ OpenAI සම්බන්ධ කරන්න.",
+    "description": "යෙදුම් සහායක සඳහා Groq, Ollama Cloud, හෝ OpenAI සම්බන්ධ කරන්න.",
     "setup": {
       "step1": "නොමිලේ ගිණුමක් සාදන්න",
       "step2": "විවෘත කරන්න",
-      "step3": "මෙම කාඩ්පතේ Edit එබී provider තෝරා API key ඇතුළත් කර සුරකින්න."
+      "step3": "මෙම කාඩ්පතේ Edit එබී provider තෝරා API key ඇතුළත් කර සුරකින්න.",
+      "groq": "Groq නොමිලේ cloud models සඳහා console.groq.com/keys හි key එකක් සාදා Groq තෝරන්න."
     },
     "configuredSummary": "Model {{model}} භාවිතා කරයි. API key: {{hasKey}}.",
     "keySaved": "සුරකින ලදී",
@@ -159,9 +160,11 @@
       "provider": "Provider",
       "apiKey": "Ollama Cloud API key",
       "apiKeyOpenAi": "OpenAI API key",
+      "apiKeyGroq": "Groq API key",
       "apiKeyRequired": "පළමු වර සැකසීම සඳහා API key අවශ්‍යයි",
       "apiKeyPlaceholder": "ollama.com/settings/keys වෙතින් සම්පූර්ණ key ඇතුළත් කරන්න (dot එක ඇතුළත්)",
       "apiKeyPlaceholderOpenAi": "ඔබේ OpenAI API key ඇතුළත් කරන්න (sk- වලින් ආරම්භ වේ)",
+      "apiKeyPlaceholderGroq": "console.groq.com/keys වෙතින් Groq API key ඇතුළත් කරන්න",
       "apiKeyPlaceholderSaved": "පවතින key එක වෙනුවට අලුත් සම්පූර්ණ key එකක් ඇතුළත් කරන්න",
       "apiKeyPlaceholderOptional": "දේශීය Ollama සඳහා අනිවාර්ය නොවේ",
       "model": "Model",

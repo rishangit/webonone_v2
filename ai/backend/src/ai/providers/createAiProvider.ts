@@ -15,8 +15,9 @@ export function createAiProvider(config: AiProviderConfig): AiProvider {
     })
   }
 
-  if (config.aiProvider === 'openai') {
+  if (config.aiProvider === 'openai' || config.aiProvider === 'groq') {
     return new OpenAiProvider({
+      id: config.aiProvider,
       baseUrl: config.aiProviderBaseUrl,
       model: config.aiModel,
       timeoutMs: config.aiProviderTimeoutMs,

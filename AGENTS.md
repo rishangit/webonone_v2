@@ -35,6 +35,7 @@ Root: `npm run build:platform-nav`, `npm run build:platform-embed`, `npm run bui
 | [website-designer-addons](.cursor/skills/website-designer-addons/SKILL.md) | Design website WebpageEditor addons — registry, settings tabs, data binding roles |
 | [web-mobile-view](.cursor/skills/web-mobile-view/SKILL.md) | Phone-width web item details use maximum content width (`px-0` below `sm`) so they match the Expo `FeatureScreen` inset |
 | [ui-consistency](.cursor/skills/ui-consistency/SKILL.md) | Before any feature UI: search the app and UI kit, reuse the match, extract duplicated markup into a shared component |
+| [ux-audit](.cursor/skills/ux-audit/SKILL.md) | Read-only UX findings pass: inventory routes by screen type, walk flows in the browser, score against ui-kit and `.cursor/rules` — not implementation |
 
 ## Service agents
 

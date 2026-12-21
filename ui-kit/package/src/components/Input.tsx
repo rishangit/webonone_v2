@@ -28,9 +28,9 @@ export const inputInvalidClassName =
 export const numberInputChromeClassName =
   '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
 
-/** Border, fill, and hover — matches Select, InputGroup, and Textarea; theme-aware via `--input` / `--input-background`. */
+/** Border and hover — matches Select, InputGroup, and Textarea; no accent-tinted fill (`--input` border only). */
 export const inputControlSurfaceClassName =
-  'ui-shape-control border border-input bg-input-background transition-colors hover:border-primary/40'
+  'ui-shape-control ui-form-control border border-input bg-transparent transition-colors hover:border-primary/40'
 
 export const inputSharedClassName =
   'flex w-full text-sm text-foreground placeholder:text-muted-foreground file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground disabled:cursor-not-allowed disabled:opacity-50'

@@ -8,7 +8,7 @@ import { Body } from './Typography'
 /** Leading entity image in a list row (logo, avatar, catalog thumb). */
 export const itemListThumbClassName = cn(
   imagePreviewFlushClassName,
-  'h-14 w-14 shrink-0 self-start rounded-md',
+  'h-12 w-12 shrink-0 self-start overflow-hidden rounded-lg border border-input-border sm:h-14 sm:w-14',
 )
 
 /** Compact list thumb (catalog rows, dense lists). */
@@ -47,7 +47,7 @@ export function ItemListItem({
 }) {
   const nestedInCard = useContext(ItemListNestContext) || useInsideCard()
   const className = cn(
-    'flex-row items-start gap-3 rounded-md bg-card p-2',
+    'flex-row items-start gap-3.5 rounded-lg bg-card px-3.5 py-3',
     nestedInCard ? 'border-0' : 'border',
     !nestedInCard && (selected ? 'border-primary' : 'border-input-border'),
     nestedInCard && selected && 'bg-muted',
@@ -73,8 +73,10 @@ export function ItemListContent({
 }) {
   return (
     <View className="min-w-0 flex-1">
-      <Body className="text-sm font-semibold">{title}</Body>
-      {subtitle ? <Body className="text-sm text-muted">{subtitle}</Body> : null}
+      <Body className="text-[15px] font-semibold leading-snug text-foreground">{title}</Body>
+      {subtitle ? (
+        <Body className="mt-1 text-sm leading-relaxed text-muted">{subtitle}</Body>
+      ) : null}
     </View>
   )
 }

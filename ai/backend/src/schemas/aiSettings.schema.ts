@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isValidOllamaCloudApiKey, ollamaCloudBaseUrl } from '../ai/providers/providerConfig.js'
 
-const providerEnum = z.enum(['ollama', 'openai', 'gemini', 'anthropic'])
+const providerEnum = z.enum(['ollama', 'openai', 'groq', 'gemini', 'anthropic'])
 
 const baseUrlSchema = z
   .string()

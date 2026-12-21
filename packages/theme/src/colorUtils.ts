@@ -188,15 +188,25 @@ export function brightenForDarkSurface(hex: string, surfaceHex: string): string 
   return lighten(hex, 24)
 }
 
-/** Light wash of the brand color for text fields. */
-export function deriveInputBackgroundHex(brandHex: string, colorMode: ColorMode): string {
-  const { h, s } = hexToHsl(brandHex)
+/** Neutral focus wash for borderless high-tech form controls (not brand-tinted). */
+export function deriveInputFocusBackgroundHex(surfaceHex: string, colorMode: ColorMode): string {
+  const { h, s, l } = hexToHsl(surfaceHex)
   if (colorMode === 'light') {
-    const tintedSat = Math.min(44, Math.max(14, s * 0.34))
-    return hslToHex(h, tintedSat, 97)
+    const desat = Math.min(16, Math.max(5, s * 0.1))
+    const lift = Math.min(96, Math.max(92, l - 4))
+    return hslToHex(h, desat, lift)
   }
-  const tintedSat = Math.min(40, Math.max(12, s * 0.4))
-  return hslToHex(h, tintedSat, 17)
+  const desat = Math.min(12, Math.max(4, s * 0.08))
+  const shade = Math.max(14, Math.min(22, l + 2))
+  return hslToHex(h, desat, shade)
+}
+
+/**
+ * Form control fill — transparent in product UI; kept for API compatibility.
+ * @deprecated Controls use transparent backgrounds; see `deriveInputFocusBackgroundHex` for focus fill.
+ */
+export function deriveInputBackgroundHex(_brandHex: string, _colorMode: ColorMode): string {
+  return 'transparent'
 }
 
 /** Light frosted panel fill for dropdowns, selects, and popovers. */

@@ -19,6 +19,7 @@ type EventSessionRowMenuProps = {
   canOperate: boolean
   canManage: boolean
   canChangeSchedule: boolean
+  canCheckIn?: boolean
   onOpen: () => void
   onChanged: () => void
   onChangeSchedule: () => void

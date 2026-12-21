@@ -11,6 +11,10 @@ import {
   ItemListItem,
   ItemListMenu,
   ItemListStatus,
+  ItemListSubtitle,
+  ItemListTextStack,
+  ItemListTitle,
+  itemListMetaClassName,
   itemListRowActiveClassName,
   itemListRowBodyClassName,
   itemListThumbClassName,
@@ -122,7 +126,10 @@ function AppListShowcaseRowBody({
           <ItemListContent>
             <button
               type="button"
-              className="flex w-full items-start gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                itemListRowBodyClassName,
+                'rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              )}
               onClick={() => onDetailOpen(catalog.name)}
             >
               <ImagePreview
@@ -131,17 +138,17 @@ function AppListShowcaseRowBody({
                 mode="view"
                 className={itemListThumbClassName}
               />
-              <div className="min-w-0 flex-1">
+              <ItemListTextStack>
                 <div className="flex items-center gap-2">
-                  <p className="font-medium">{catalog.name}</p>
-                  <span className="text-xs text-muted-foreground">3 refs</span>
+                  <ItemListTitle>{catalog.name}</ItemListTitle>
+                  <span className={itemListMetaClassName}>3 refs</span>
                 </div>
-                <p className="truncate text-xs text-muted-foreground">{catalog.description}</p>
-                <div className="mt-1 flex flex-wrap gap-1">
+                <ItemListSubtitle className="line-clamp-1">{catalog.description}</ItemListSubtitle>
+                <div className="mt-1.5 flex flex-wrap gap-1">
                   <TagChip name="Featured" color="#2563eb" />
                   <TagChip name="Retail" color="#22c55e" />
                 </div>
-              </div>
+              </ItemListTextStack>
             </button>
           </ItemListContent>
           <ItemListStatus>

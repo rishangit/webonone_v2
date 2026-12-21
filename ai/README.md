@@ -56,7 +56,7 @@ Per-user and platform API keys are encrypted at rest (`AI_CREDENTIALS_ENCRYPTION
 
 | Variable | Purpose |
 |----------|---------|
-| `AI_PROVIDER` | `ollama` (implemented) / `openai` / `gemini` / `anthropic` (stubs) |
+| `AI_PROVIDER` | `ollama` or `openai` or `groq` (implemented) / `gemini` / `anthropic` (stubs) |
 | `AI_MODEL` | Model name when no platform DB row |
 | `AI_PROVIDER_BASE_URL` | Provider origin (no trailing path) |
 | `AI_PROVIDER_API_KEY` | Guest bootstrap secret; empty for local Ollama |

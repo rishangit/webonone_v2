@@ -74,6 +74,15 @@
     "title": "Event",
     "description": "Event details",
     "pageDescription": "Company calendar event details.",
+    "groupedAttendeeDescription": "All duration sessions for this attendee across services.",
+    "groupedServicesDescription": "Services booked for this attendee in your company.",
+    "focusSession": {
+      "title": "Session",
+      "description": "Sessions on {{date}} for this attendee.",
+      "noDateDescription": "Sessions for this attendee.",
+      "empty": "No sessions scheduled yet.",
+      "openSession": "Open"
+    },
     "pendingAppointmentsTitle": "Website bookings need approval",
     "pendingAppointmentsDescription": "{{count}} appointment session(s) are pending. Confirm them before the assigned time.",
     "pendingAppointmentsCustomer": "Your booking is pending company approval.",
@@ -146,6 +155,8 @@
     "emptyPast": "No past sessions yet.",
     "confirmAppointment": "Approve",
     "menuAria": "Actions for session on {{date}}",
+    "toastCheckInSuccess": "Checked in",
+    "toastCheckInFailed": "Could not check in",
     "toastStartSuccess": "Session started",
     "toastStartFailed": "Failed to start session",
     "toastEndSuccess": "Session ended",
@@ -163,7 +174,7 @@
       "date": "Session date",
       "datePlaceholder": "YYYY-MM-DD",
       "hint": "Uses this event’s time window ({{time}}). Staff and space conflict checks still apply.",
-      "hintMerge": "Sessions are grouped by service and attendee. Date and time can differ from other sessions on this event.",
+      "hintMerge": "Sessions are grouped by attendee. Upcoming and Past list every session date across their duration services.",
       "startTime": "Start time",
       "endTime": "End time",
       "invalidTime": "Use HH:mm format for start and end time",
@@ -198,7 +209,8 @@
   },
   "timing": {
     "ended": "Ended",
-    "due": "Due"
+    "due": "Due",
+    "overdueBy": "Overdue · {{duration}}"
   },
   "sessionStatus": {
     "pending": "Pending approval",

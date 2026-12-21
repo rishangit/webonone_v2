@@ -1,3 +1,5 @@
+import type { SessionWorkflowProgress } from '@/features/calendar/types/eventWorkflowProgress'
+
 export type EventTimeMode = 'duration' | 'window'
 export type EventRecurrence =
   | 'none'
@@ -47,6 +49,10 @@ export type CompanyEvent = {
   excludedDates: string[]
   /** Extra session dates for the same duration service + attendee. */
   additionalOccurrenceDates?: string[]
+  /** Other duration events for the same attendee in this company (any service). */
+  attendeeGroupedEvents?: CompanyEvent[]
+  /** Services represented when the events list is collapsed per attendee. */
+  attendeeGroupedServiceNames?: string[]
   /** Every session date for this event (merged appointments included). */
   sessionOccurrenceDates?: string[]
   /** Website booking dates still awaiting company approval. */
@@ -64,6 +70,7 @@ export type CompanyEvent = {
     occurrenceDate: string
     runStatus: SessionRunStatus
     sessionIssue: 'staff_leave' | 'cancelled' | null
+    sessionWorkflowProgress?: SessionWorkflowProgress | null
   }
 }
 
@@ -90,6 +97,8 @@ export type CompanyEventOccurrence = CompanyEvent & {
   sessionIssue?: 'staff_leave' | 'cancelled' | null
   /** Personal calendar — viewer is booked for this occurrence and has checked in. */
   viewerCheckedIn?: boolean
+  /** Service workflow steps and current step for list rows. */
+  sessionWorkflowProgress?: SessionWorkflowProgress | null
 }
 
 export type SessionToken = {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import {
   Button,
+  formatOverdueByLabel,
   ItemList,
   ItemListContent,
   ItemListEmpty,
@@ -11,7 +12,7 @@ import {
   ItemListStatus,
   itemListStatusClassName,
   RemainingTime,
-  resolveRemainingTime,
+  SessionTimingText,
   StatusTag,
   type StatusTagVariant,
 } from '@webonone/ui-kit'
@@ -33,11 +34,25 @@ import type {
   SessionRunStatus,
   SessionScheduleChangeKind,
 } from '@/features/calendar/types/event.types'
+import { classifyEventSessionListTab } from '@/features/calendar/utils/eventSessionListTab'
+import { sessionOverdueNotStartedDuration } from '@/features/calendar/utils/sessionOverdueNotStarted'
 import { listEventSessionOccurrences } from '@/features/calendar/utils/expandEventOccurrences'
 import { SessionScheduleChangeMeta } from '@/features/calendar/components/SessionScheduleChangeMeta'
+import { WorkflowProgressReadonlyStepper } from '@/features/calendar/components/WorkflowProgressReadonlyStepper'
 import { formatCalendarYmd } from '@/shared/utils/formatLocaleDate'
+import { canPerformDurationCheckIn } from '@/features/calendar/utils/durationSessionCheckIn'
 
 export type SessionListTab = 'upcoming' | 'past'
+
+function sessionSources(event: CompanyEvent): CompanyEvent[] {
+  const grouped = event.attendeeGroupedEvents
+  if (grouped && grouped.length > 1) return grouped
+  return [event]
+}
+
+function sessionEventIds(events: CompanyEvent[]): Set<string> {
+  return new Set(events.map((item) => item.id))
+}
 
 type EventSessionsListProps = {
   event: CompanyEvent
@@ -68,13 +83,19 @@ function SessionRow({
   statusLabel,
   language,
   onOpen,
+  showServiceName,
   showRemainingTime,
   dueLabel,
+  durationPastStartDelay,
+  showWorkflowStepper,
+  delayedByLabel,
+  overdueByLabel,
   eventId,
   canConfirmRow,
   canOperate,
   canManage,
   canChangeSchedule,
+  canCheckIn,
   onSessionChanged,
   onChangeSchedule,
 }: {
@@ -82,19 +103,30 @@ function SessionRow({
   now: Date
   statusLabel: string
   language: string
-  onOpen: (occurrenceDate: string) => void
+  onOpen: (session: CompanyEventOccurrence) => void
+  showServiceName: boolean
   /** Hide countdown when the session is past — StatusTag already covers ended state. */
   showRemainingTime: boolean
   dueLabel: string
+  durationPastStartDelay: boolean
+  showWorkflowStepper: boolean
+  delayedByLabel: (duration: string) => string
+  overdueByLabel: (duration: string) => string
   eventId: string
   canConfirmRow: boolean
   canOperate: boolean
   canManage: boolean
   canChangeSchedule: boolean
+  canCheckIn: boolean
   onSessionChanged: () => void
   onChangeSchedule: (occurrenceDate: string) => void
 }) {
   const runStatus = session.runStatus ?? 'scheduled'
+  const overdueDuration = sessionOverdueNotStartedDuration(session, now)
+  const overdueLabel =
+    overdueDuration && !showRemainingTime
+      ? formatOverdueByLabel(overdueDuration, overdueByLabel)
+      : null
 
   return (
     <ItemListItem>
@@ -102,26 +134,37 @@ function SessionRow({
         <button
           type="button"
           className="flex w-full items-start justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => onOpen(session.occurrenceDate)}
+          onClick={() => onOpen(session)}
         >
-          <div className="min-w-0 space-y-1">
-            <p className="truncate font-medium text-foreground">
-              {formatCalendarYmd(session.occurrenceDate, language)}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {weekdayLabel(session.occurrenceDate)} · {session.startTime}–{session.endTime}
-            </p>
-            <SessionScheduleChangeMeta
-              scheduleChanged={session.scheduleChanged}
-              scheduleChangeKind={session.scheduleChangeKind}
-              originalStartTime={session.originalStartTime}
-              originalEndTime={session.originalEndTime}
-            />
-            {session.sessionIssue === 'staff_leave' ? (
-              <p className="text-xs text-destructive">Staff on leave</p>
-            ) : null}
-            {session.sessionIssue === 'cancelled' ? (
-              <p className="text-xs text-destructive">Session cancelled</p>
+          <div className="min-w-0">
+            <div className="space-y-1">
+              {showServiceName ? (
+                <p className="truncate text-xs font-medium text-foreground">{session.serviceName}</p>
+              ) : null}
+              <p className="truncate font-medium text-foreground">
+                {formatCalendarYmd(session.occurrenceDate, language)}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {weekdayLabel(session.occurrenceDate)} · {session.startTime}–{session.endTime}
+              </p>
+              <SessionScheduleChangeMeta
+                scheduleChanged={session.scheduleChanged}
+                scheduleChangeKind={session.scheduleChangeKind}
+                originalStartTime={session.originalStartTime}
+                originalEndTime={session.originalEndTime}
+              />
+              {session.sessionIssue === 'staff_leave' ? (
+                <p className="text-xs text-destructive">Staff on leave</p>
+              ) : null}
+              {session.sessionIssue === 'cancelled' ? (
+                <p className="text-xs text-destructive">Session cancelled</p>
+              ) : null}
+            </div>
+            {showWorkflowStepper ? (
+              <WorkflowProgressReadonlyStepper
+                progress={session.sessionWorkflowProgress}
+                className="mt-2.5"
+              />
             ) : null}
           </div>
         </button>
@@ -134,17 +177,23 @@ function SessionRow({
               ? 'Cancelled'
               : statusLabel}
         </StatusTag>
+        {showRemainingTime ? (
+          <RemainingTime
+            start={session.start}
+            end={session.end}
+            now={now}
+            runStatus={runStatus}
+            labels={{ due: dueLabel, delayedBy: delayedByLabel }}
+            pastStartUnstarted={durationPastStartDelay ? 'delayed' : 'due'}
+            appearance="plain"
+            className="text-right"
+          />
+        ) : overdueLabel ? (
+          <SessionTimingText variant="destructive" className="text-xs">
+            {overdueLabel}
+          </SessionTimingText>
+        ) : null}
       </ItemListStatus>
-      {showRemainingTime ? (
-        <RemainingTime
-          start={session.start}
-          end={session.end}
-          now={now}
-          runStatus={runStatus}
-          labels={{ due: dueLabel }}
-          appearance="plain"
-        />
-      ) : null}
       <EventSessionRowMenu
         eventId={eventId}
         session={session}
@@ -152,7 +201,8 @@ function SessionRow({
         canOperate={canOperate}
         canManage={canManage}
         canChangeSchedule={canChangeSchedule}
-        onOpen={() => onOpen(session.occurrenceDate)}
+        canCheckIn={canCheckIn}
+        onOpen={() => onOpen(session)}
         onChanged={onSessionChanged}
         onChangeSchedule={() => onChangeSchedule(session.occurrenceDate)}
       />
@@ -172,6 +222,7 @@ export function EventSessionsList({
   const navigate = useNavigate()
   const activeRole = useAppSelector((s) => s.sessionRole.activeRole)
   const activeCompanyId = useAppSelector((s) => s.sessionRole.activeCompanyId)
+  const currentUserId = useAppSelector((s) => s.auth.user?.id ?? null)
   const [expandOpen, setExpandOpen] = useState(false)
   const [addDurationOpen, setAddDurationOpen] = useState(false)
   const [changeScheduleDate, setChangeScheduleDate] = useState<string | null>(null)
@@ -182,17 +233,31 @@ export function EventSessionsList({
   const canConfirmRow = !personalOnly && (canManage || event.viewerIsAssignedStaff === true)
   const showExpand =
     canExpand && !personalOnly && event.timeMode === 'window' && Boolean(event.recurrenceUntil)
+  const sources = useMemo(() => sessionSources(event), [event])
+  const groupedEventIds = useMemo(() => sessionEventIds(sources), [sources])
+  const showServiceNameOnRows = sources.length > 1
   const showAddDuration =
-    canExpand && !personalOnly && event.timeMode === 'duration' && Boolean(event.attendeeUserId)
+    canExpand &&
+    !personalOnly &&
+    event.timeMode === 'duration' &&
+    Boolean(event.attendeeUserId) &&
+    sources.length <= 1
   const showAddUpcoming = listTab === 'upcoming' && (showExpand || showAddDuration)
   const baseSessions = useMemo(() => {
-    const allSessions = listEventSessionOccurrences(event)
+    const allSessions = sources.flatMap((source) => listEventSessionOccurrences(source))
+    const deduped = new Map<string, CompanyEventOccurrence>()
+    for (const session of allSessions) {
+      deduped.set(`${session.id}:${session.occurrenceDate}`, session)
+    }
+  const merged = [...deduped.values()].sort((a, b) =>
+      a.occurrenceDate.localeCompare(b.occurrenceDate),
+    )
     if (personalOnly && event.timeMode === 'window') {
       const tokenDates = event.tokenOccurrenceDates ?? []
-      return allSessions.filter((session) => tokenDates.includes(session.occurrenceDate))
+      return merged.filter((session) => tokenDates.includes(session.occurrenceDate))
     }
-    return allSessions
-  }, [event, personalOnly])
+    return merged
+  }, [event, personalOnly, sources])
 
   const [occurrenceByDate, setOccurrenceByDate] = useState<
     Map<
@@ -211,6 +276,7 @@ export function EventSessionsList({
         | 'sessionCancelled'
         | 'effectiveStaffDisplayName'
         | 'sessionIssue'
+        | 'sessionWorkflowProgress'
       >
     >
   >(() => new Map())
@@ -243,9 +309,9 @@ export function EventSessionsList({
         setOccurrenceByDate(
           new Map(
             occurrences
-              .filter((item) => item.id === event.id)
+              .filter((item) => groupedEventIds.has(item.id))
               .map((item) => [
-                item.occurrenceDate,
+                `${item.id}:${item.occurrenceDate}`,
                 {
                   runStatus: item.runStatus ?? 'scheduled',
                   startTime: item.startTime,
@@ -261,6 +327,7 @@ export function EventSessionsList({
                   sessionCancelled: item.sessionCancelled ?? false,
                   effectiveStaffDisplayName: item.effectiveStaffDisplayName,
                   sessionIssue: item.sessionIssue ?? null,
+                  sessionWorkflowProgress: item.sessionWorkflowProgress ?? null,
                 },
               ]),
           ),
@@ -273,7 +340,7 @@ export function EventSessionsList({
       cancelled = true
     }
   }, [
-    event.id,
+    groupedEventIds,
     event.pendingOccurrenceDates,
     event.sessionOccurrenceDates,
     event.additionalOccurrenceDates,
@@ -285,7 +352,7 @@ export function EventSessionsList({
   const sessions = useMemo(
     () =>
       baseSessions.map((session) => {
-        const override = occurrenceByDate.get(session.occurrenceDate)
+        const override = occurrenceByDate.get(`${session.id}:${session.occurrenceDate}`)
         if (!override) return session
         return {
           ...session,
@@ -295,8 +362,12 @@ export function EventSessionsList({
     [baseSessions, occurrenceByDate],
   )
 
-  const endedLabel = t('timing.ended')
   const dueLabel = t('timing.due')
+  const durationPastStartDelay = event.timeMode === 'duration'
+  const showWorkflowStepper = event.timeMode === 'duration'
+  const delayedByLabel = (duration: string) =>
+    t('sessionDetail.controls.delayedBy', { duration })
+  const overdueByLabel = (duration: string) => t('timing.overdueBy', { duration })
   const emptyLabel =
     personalOnly && event.timeMode === 'window'
       ? t('sessionsList.emptyMember')
@@ -305,14 +376,8 @@ export function EventSessionsList({
   const upcoming: CompanyEventOccurrence[] = []
   const past: CompanyEventOccurrence[] = []
   for (const session of sessions) {
-    const timing = resolveRemainingTime(
-      session.start,
-      session.end,
-      now,
-      { ended: endedLabel, due: dueLabel },
-      session.runStatus ?? 'scheduled',
-    )
-    if (timing.kind === 'ended') {
+    const placement = classifyEventSessionListTab(session, now, event.timeMode)
+    if (placement === 'past') {
       past.push(session)
     } else {
       upcoming.push(session)
@@ -322,8 +387,8 @@ export function EventSessionsList({
   upcoming.sort((a, b) => a.start.localeCompare(b.start))
   past.sort((a, b) => b.start.localeCompare(a.start))
 
-  function openSession(occurrenceDate: string) {
-    navigate(`/calendar/events/${event.id}/sessions/${occurrenceDate}`)
+  function openSession(session: CompanyEventOccurrence) {
+    navigate(`/calendar/events/${session.id}/sessions/${session.occurrenceDate}`)
   }
 
   function bumpSessionState() {
@@ -345,19 +410,31 @@ export function EventSessionsList({
       <ItemList>
         {items.map((session) => (
           <SessionRow
-            key={session.occurrenceDate}
+            key={`${session.id}:${session.occurrenceDate}`}
             session={session}
             now={now}
             statusLabel={t(`sessionStatus.${session.runStatus ?? 'scheduled'}`)}
             language={i18n.language}
             onOpen={openSession}
+            showServiceName={showServiceNameOnRows}
             showRemainingTime={showRemainingTime}
             dueLabel={dueLabel}
-            eventId={event.id}
+            durationPastStartDelay={durationPastStartDelay}
+            showWorkflowStepper={showWorkflowStepper}
+            delayedByLabel={delayedByLabel}
+            overdueByLabel={overdueByLabel}
+            eventId={session.id}
             canConfirmRow={canConfirmRow}
             canOperate={canOperate}
             canManage={canManage}
             canChangeSchedule={canChangeSchedule}
+            canCheckIn={canPerformDurationCheckIn({
+              session,
+              personalOnly,
+              canOperate,
+              attendeeUserId: event.attendeeUserId,
+              currentUserId,
+            })}
             onSessionChanged={bumpSessionState}
             onChangeSchedule={setChangeScheduleDate}
           />

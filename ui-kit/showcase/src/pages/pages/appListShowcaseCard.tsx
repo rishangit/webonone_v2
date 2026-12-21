@@ -10,6 +10,7 @@ import {
   ItemListStatus,
   itemListCardImageClassName,
   ItemListCardPlaceholderImage,
+  itemListThumbClassName,
   itemListRowActiveClassName,
   PriceDisplay,
   RemainingTime,
@@ -298,13 +299,19 @@ export function AppListShowcaseCard({ entry, onDetailOpen }: AppListShowcaseCard
       return (
         <ItemListCollectionCard
           image={
-            <ImagePreview src={null} alt="Dental cleaning" className={itemListCardImageClassName} />
+            <ImagePreview src={null} alt="Maya Perera" className={itemListCardImageClassName} />
           }
           menu={<ShowcaseStandardMenu name="Dental cleaning" />}
           onBodyClick={() => onDetailOpen('Dental cleaning')}
         >
-          <p className="truncate font-medium">Dental cleaning</p>
-          <p className="text-xs text-muted-foreground">Maya Perera · Oct 10, 2026</p>
+          <div className="flex items-start gap-3">
+            <ImagePreview src={null} alt="Dental cleaning" className={itemListThumbClassName} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">Dental cleaning</p>
+              <p className="text-xs text-foreground">Maya Perera</p>
+              <p className="text-xs text-muted-foreground">Oct 10, 2026</p>
+            </div>
+          </div>
         </ItemListCollectionCard>
       )
     case 'webonone-calendar-session':

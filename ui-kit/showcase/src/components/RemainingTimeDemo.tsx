@@ -13,6 +13,7 @@ const SAMPLES: {
   start: string
   end: string
   runStatus?: 'scheduled' | 'started' | 'ended'
+  pastStartUnstarted?: 'due' | 'delayed'
 }[] = [
   {
     title: 'Minutes remaining',
@@ -52,6 +53,13 @@ const SAMPLES: {
     runStatus: 'scheduled',
   },
   {
+    title: 'Duration: past start, not started → Delayed',
+    start: '2026-08-20T11:00:00',
+    end: '2026-08-20T16:00:00',
+    runStatus: 'scheduled',
+    pastStartUnstarted: 'delayed',
+  },
+  {
     title: 'Ended',
     start: '2026-08-20T09:00:00',
     end: '2026-08-20T10:00:00',
@@ -63,7 +71,7 @@ export function RemainingTimeDemo() {
     <DemoSection
       id="remaining-time"
       title="Remaining time"
-      description="Colored badge on the right of a list row: amber for upcoming (12min, 3hrs 15 min), emerald for in-progress (time until end), muted for ended. When runStatus is scheduled and start has passed, shows Due — not a live-session countdown."
+      description="Colored badge on the right of a list row: amber upcoming, emerald in-progress, red delayed (duration, past start, not started), muted ended. Window lists use Due when start passed; duration lists use Delayed · duration."
     >
       <ItemList>
         {SAMPLES.map((sample) => (
@@ -76,7 +84,11 @@ export function RemainingTimeDemo() {
               end={sample.end}
               now={NOW}
               runStatus={sample.runStatus}
-              labels={{ due: 'Due' }}
+              labels={{
+                due: 'Due',
+                delayedBy: (duration) => `Delayed · ${duration}`,
+              }}
+              pastStartUnstarted={sample.pastStartUnstarted}
             />
           </ItemListItem>
         ))}

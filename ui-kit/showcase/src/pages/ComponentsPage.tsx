@@ -10,8 +10,6 @@ import {
   AppHeader,
   AppShell,
   AuthLayout,
-  Avatar,
-  AvatarGroup,
   Button,
   Callout,
   CalloutAction,
@@ -80,6 +78,7 @@ import {
   type NavConfigItem,
   type ImagePreviewMode,
 } from '@webonone/ui-kit'
+import { AvatarDemo } from '@/components/AvatarDemo'
 import { DemoSection } from '@/components/DemoSection'
 
 const showcaseNav: NavConfigItem[] = [
@@ -849,39 +848,12 @@ export function ComponentsPage() {
         </div>
       </DemoSection>
 
-      <DemoSection id="avatars" title="Avatars">
-        <div className="space-y-8">
-          <div>
-            <p className="mb-3 text-sm text-muted-foreground">Sizes (initials fallback)</p>
-            <div className="flex flex-wrap items-end gap-4">
-              <Avatar size="xs" fallback="JD" />
-              <Avatar size="sm" fallback="JD" />
-              <Avatar size="md" fallback="JD" />
-              <Avatar size="lg" fallback="JD" />
-              <Avatar size="xl" fallback="JD" />
-            </div>
-          </div>
-          <div>
-            <p className="mb-3 text-sm text-muted-foreground">With photos (theme border)</p>
-            <div className="flex flex-wrap items-center gap-4">
-              {demoAvatarUsers.map((user) => (
-                <Avatar
-                  key={user.alt}
-                  size="lg"
-                  src={user.src}
-                  alt={user.alt}
-                  fallback={user.fallback}
-                />
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="mb-3 text-sm text-muted-foreground">
-              Group stack — hover to expand full list (+N when more than 4)
-            </p>
-            <AvatarGroup users={[...demoAvatarUsers]} size="md" max={4} />
-          </div>
-        </div>
+      <DemoSection
+        id="avatars"
+        title="Avatars"
+        description="Radix avatar with primary ring. Sizes xs–xl map to fixed height/width tokens — labels show the size prop and pixel dimensions."
+      >
+        <AvatarDemo users={demoAvatarUsers} />
       </DemoSection>
 
       <DemoSection

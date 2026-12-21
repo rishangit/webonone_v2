@@ -174,6 +174,69 @@ export function buildWorkflowProgress(
   return { steps, currentIndex: checkInIndex >= 0 ? checkInIndex : 0, done: false }
 }
 
+type SessionRunForWorkflow = {
+  status: 'pending' | 'scheduled' | 'started' | 'ended'
+  currentTokenId: string | null
+}
+
+function pickRepresentativeSessionToken(
+  tokens: CompanyEventSessionTokenRow[],
+  currentTokenId: string | null | undefined,
+): CompanyEventSessionTokenRow | null {
+  if (tokens.length === 0) return null
+  if (currentTokenId) {
+    const fromRun = tokens.find((row) => row.id === currentTokenId)
+    if (fromRun) return fromRun
+  }
+  const serving = tokens.find((row) => row.status === 'serving')
+  if (serving) return serving
+  const active = tokens.find(
+    (row) => row.status !== 'completed' && !row.workflow_completed_at,
+  )
+  if (active) return active
+  return tokens[tokens.length - 1] ?? null
+}
+
+function buildWorkflowProgressWithoutTokens(
+  defs: WorkflowStepDef[],
+  sessionStarted: boolean,
+): TokenWorkflowProgressDto {
+  const steps: TokenWorkflowStepDto[] = [
+    ...defs.map((def) => ({ id: def.id, label: def.label, kind: def.kind })),
+    { id: DONE_STEP_ID, label: 'Done', kind: 'done' },
+  ]
+  const checkInIndex = defs.findIndex((def) => def.kind === 'check_in')
+  if (!sessionStarted) {
+    return { steps, currentIndex: checkInIndex >= 0 ? -1 : 0, done: false }
+  }
+  const firstSpace = defs.findIndex((def) => def.kind === 'space')
+  return { steps, currentIndex: firstSpace >= 0 ? firstSpace : 0, done: false }
+}
+
+/** Session list rows — one workflow snapshot per occurrence (serving token or queue head). */
+export function buildSessionListWorkflowProgress(
+  defs: WorkflowStepDef[],
+  options: {
+    tokens: CompanyEventSessionTokenRow[]
+    run: SessionRunForWorkflow | null | undefined
+    checkedInUserIds: Set<string>
+  },
+): TokenWorkflowProgressDto | null {
+  if (defs.length === 0) return null
+  const sessionStarted = options.run?.status === 'started'
+  const token = pickRepresentativeSessionToken(
+    options.tokens,
+    options.run?.currentTokenId ?? null,
+  )
+  if (!token) {
+    return buildWorkflowProgressWithoutTokens(defs, sessionStarted)
+  }
+  return buildWorkflowProgress(defs, token, {
+    checkedIn: options.checkedInUserIds.has(token.user_id),
+    sessionStarted,
+  })
+}
+
 export function nextWorkflowState(
   defs: WorkflowStepDef[],
   currentItemId: string | null,

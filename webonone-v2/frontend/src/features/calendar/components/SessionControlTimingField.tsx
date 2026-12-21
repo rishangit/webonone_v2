@@ -1,4 +1,8 @@
-import { cn } from '@webonone/ui-kit'
+import {
+  formatDelayedByLabel,
+  formatDueInLabel,
+  SessionTimingText,
+} from '@webonone/ui-kit'
 import type { TFunction } from 'i18next'
 import type { SessionControlTimingDisplay } from '@/features/calendar/utils/sessionControlTiming'
 
@@ -14,28 +18,33 @@ export function SessionControlTimingField({
   t,
 }: SessionControlTimingFieldProps) {
   let value: string
-  let valueClassName: string | undefined
+  let variant: 'default' | 'destructive' | 'muted' = 'default'
 
   switch (display.kind) {
     case 'empty':
       value = '—'
+      variant = 'muted'
       break
     case 'actual':
       value = display.text
       break
     case 'due':
-      value = t('sessionDetail.controls.dueIn', { duration: display.duration })
+      value = formatDueInLabel(display.duration, (duration) =>
+        t('sessionDetail.controls.dueIn', { duration }),
+      )
       break
     case 'delayed':
-      value = t('sessionDetail.controls.delayedBy', { duration: display.duration })
-      valueClassName = 'text-destructive'
+      value = formatDelayedByLabel(display.duration, (duration) =>
+        t('sessionDetail.controls.delayedBy', { duration }),
+      )
+      variant = 'destructive'
       break
   }
 
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className={cn('text-sm text-foreground', valueClassName)}>{value}</p>
+      <SessionTimingText variant={variant}>{value}</SessionTimingText>
     </div>
   )
 }

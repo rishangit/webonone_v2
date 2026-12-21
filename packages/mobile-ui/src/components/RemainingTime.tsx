@@ -1,9 +1,10 @@
 import { Text } from 'react-native'
 import { cn } from '../lib/cn'
 import { formatRemainingDuration } from '../lib/formatRemainingDuration'
+import { formatDelayedByLabel } from '../lib/sessionTimingLabel'
 
-export type RemainingTimeKind = 'upcoming' | 'current' | 'ended'
-export type RemainingTimeRunStatus = 'scheduled' | 'started' | 'ended'
+export type RemainingTimeKind = 'upcoming' | 'current' | 'delayed' | 'ended'
+export type RemainingTimeRunStatus = 'pending' | 'scheduled' | 'started' | 'ended'
 
 export type RemainingTimeState = {
   kind: RemainingTimeKind
@@ -13,6 +14,7 @@ export type RemainingTimeState = {
 export type RemainingTimeLabels = {
   ended?: string
   due?: string
+  delayedBy?: (duration: string) => string
 }
 
 export type RemainingTimeProps = {
@@ -21,6 +23,7 @@ export type RemainingTimeProps = {
   now?: Date
   runStatus?: RemainingTimeRunStatus
   labels?: RemainingTimeLabels
+  pastStartUnstarted?: 'due' | 'delayed'
   appearance?: 'chip' | 'plain'
   className?: string
 }
@@ -31,6 +34,7 @@ export function resolveRemainingTime(
   now: Date = new Date(),
   labels?: RemainingTimeLabels,
   runStatus?: RemainingTimeRunStatus,
+  pastStartUnstarted: 'due' | 'delayed' = 'due',
 ): RemainingTimeState {
   const endedLabel = labels?.ended ?? 'Ended'
   const dueLabel = labels?.due ?? 'Due'
@@ -46,10 +50,19 @@ export function resolveRemainingTime(
     return { kind: 'ended', label: endedLabel }
   }
 
-  if (runStatus === 'scheduled') {
+  const notStarted = runStatus === 'pending' || runStatus === 'scheduled'
+
+  if (notStarted) {
     if (nowMs < start.getTime()) {
       const remaining = formatRemainingDuration(start.getTime() - nowMs)
       return { kind: 'upcoming', label: remaining || dueLabel }
+    }
+    if (pastStartUnstarted === 'delayed') {
+      const overdue = formatRemainingDuration(nowMs - start.getTime())
+      return {
+        kind: 'delayed',
+        label: formatDelayedByLabel(overdue || '1min', labels?.delayedBy),
+      }
     }
     if (nowMs < end.getTime()) {
       return { kind: 'upcoming', label: dueLabel }
@@ -73,6 +86,7 @@ export function resolveRemainingTime(
 const KIND_CLASS: Record<RemainingTimeKind, string> = {
   upcoming: 'border-amber-300 bg-amber-50 text-amber-900',
   current: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+  delayed: 'border-destructive/30 bg-destructive/10 text-destructive',
   ended: 'border-border bg-border text-muted',
 }
 
@@ -82,10 +96,18 @@ export function RemainingTime({
   now,
   runStatus,
   labels,
+  pastStartUnstarted = 'due',
   appearance = 'chip',
   className,
 }: RemainingTimeProps) {
-  const timing = resolveRemainingTime(start, end, now, labels, runStatus)
+  const timing = resolveRemainingTime(
+    start,
+    end,
+    now,
+    labels,
+    runStatus,
+    pastStartUnstarted,
+  )
 
   return (
     <Text
@@ -95,7 +117,9 @@ export function RemainingTime({
           ? cn('rounded-full border px-2 py-0.5', KIND_CLASS[timing.kind])
           : timing.kind === 'ended'
             ? 'font-normal text-muted'
-            : 'text-primary',
+            : timing.kind === 'delayed'
+              ? 'font-semibold text-destructive'
+              : 'text-primary',
         className,
       )}
     >

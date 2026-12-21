@@ -15,6 +15,7 @@ import {
   uniqueCreateNameCount,
 } from '../ai/tools/extractCreateItems.js'
 import { filterToolsForContext } from '../ai/tools/filterTools.js'
+import { fitGroqTools } from '../ai/tools/fitGroqTools.js'
 import {
   attachRelatedDisplay,
   argsHaveRelatedHints,
@@ -627,7 +628,8 @@ export function createConversationService(deps: {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       const history = await deps.repository.listMessages(conversation.id)
       const userMessage = lastUserContent(history)
-      const turnTools = designerTurnTools(tools, userMessage)
+      const scopedTools = designerTurnTools(tools, userMessage)
+      const turnTools = provider.id === 'groq' ? fitGroqTools(scopedTools, userMessage) : scopedTools
       const providerTools = toProviderTools(turnTools)
       const systemPrompt = withAvailableToolsPrompt(
         userMessage.includes('[designer-canvas]')

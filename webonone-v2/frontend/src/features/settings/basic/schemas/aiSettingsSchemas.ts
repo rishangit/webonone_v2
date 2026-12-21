@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const providerEnum = z.enum(['ollama', 'openai', 'gemini', 'anthropic'])
+const providerEnum = z.enum(['ollama', 'openai', 'groq', 'gemini', 'anthropic'])
 
 const baseUrlSchema = z
   .string()
@@ -98,8 +98,16 @@ export const OPENAI_DEFAULTS: UserAiSettingsFormValues = {
   timeoutMs: 180_000,
 }
 
+export const GROQ_DEFAULTS: UserAiSettingsFormValues = {
+  provider: 'groq',
+  model: 'openai/gpt-oss-120b',
+  baseUrl: 'https://api.groq.com/openai/v1',
+  timeoutMs: 180_000,
+}
+
 export const AI_PROVIDER_OPTIONS = [
   { value: 'ollama' as const, label: 'Ollama' },
+  { value: 'groq' as const, label: 'Groq' },
   { value: 'openai' as const, label: 'OpenAI' },
 ]
 
@@ -108,6 +116,9 @@ export function defaultsForProvider(
 ): UserAiSettingsFormValues {
   if (provider === 'openai') {
     return { ...OPENAI_DEFAULTS }
+  }
+  if (provider === 'groq') {
+    return { ...GROQ_DEFAULTS }
   }
   return { ...OLLAMA_CLOUD_DEFAULTS }
 }

@@ -43,7 +43,7 @@ export interface AiProviderSettingsRow {
   id: string
   scope: AiProviderSettingsScope
   user_id: string | null
-  provider: 'ollama' | 'openai' | 'gemini' | 'anthropic'
+  provider: 'ollama' | 'openai' | 'groq' | 'gemini' | 'anthropic'
   model: string
   base_url: string
   api_key_cipher: string | null

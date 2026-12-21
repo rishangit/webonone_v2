@@ -26,11 +26,18 @@ export function AiUserSettingsCard({ settings, canEdit, onEdit }: AiUserSettings
           <Muted className="text-sm">1. {t('ai.setup.step1')} ollama.com</Muted>
           <Muted className="text-sm">2. {t('ai.setup.step2')} ollama.com/settings/keys</Muted>
           <Muted className="text-sm">3. {t('ai.setup.step3')}</Muted>
+          <Muted className="text-sm">4. {t('ai.setup.groq')}</Muted>
         </View>
       ) : (
         <>
           <ReadOnlyField
-            label={t('ai.fields.apiKey')}
+            label={
+              settings?.provider === 'openai'
+                ? t('ai.fields.apiKeyOpenAi')
+                : settings?.provider === 'groq'
+                  ? t('ai.fields.apiKeyGroq')
+                  : t('ai.fields.apiKey')
+            }
             value={
               settings?.hasApiKey
                 ? formatSavedApiKeyHint(settings.apiKeyHint)
