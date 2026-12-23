@@ -1,4 +1,5 @@
-import type { WebsiteButtonLibraryItem, WebsiteTextLibraryItem } from '../types'
+import { defaultSizeByBreakpoint } from '../components/theme-editor/textStyleDefaults'
+import type { WebsiteButtonLibraryItem, WebsiteTextLibraryItem, WebsiteTextStyle } from '../types'
 import type { FlattenedLibraryColor } from './colorLibraryPalette'
 import {
   findColorOptionId,
@@ -37,6 +38,7 @@ export type TextLibraryFormSnapshot = {
   fontColorPaletteId: string
   colorOptionId: string
   size: number
+  sizeByBreakpoint: NonNullable<WebsiteTextStyle['sizeByBreakpoint']>
 }
 
 export function buildButtonLibraryFormFromItem(
@@ -127,6 +129,9 @@ export function buildTextLibraryFormFromItem(
     ),
     colorOptionId,
     size: d.size,
+    sizeByBreakpoint: d.sizeByBreakpoint
+      ? { ...defaultSizeByBreakpoint(d.size), ...d.sizeByBreakpoint }
+      : defaultSizeByBreakpoint(d.size),
   }
 }
 

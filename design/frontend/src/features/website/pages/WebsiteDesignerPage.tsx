@@ -480,7 +480,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
       return
     }
     const parentId = selection.kind === 'block' ? selection.blockId : null
-    const next = addBlock(document, parentId, breakpoint)
+    const next = addBlock(document, parentId)
     let newId: string | undefined
     if (parentId) {
       const parent = findBlock(next, parentId)
@@ -556,7 +556,7 @@ export function WebsiteDesignerPage({ kind }: { kind: WebsiteDesignerKind }) {
     }
     const blockId = selectedBlockIdForAddon()
     if (!blockId) {
-      const withBlock = addBlock(document, null, breakpoint)
+      const withBlock = addBlock(document, null)
       const newId = withBlock.blocks.at(-1)?.id
       if (newId) {
         setDocument(addAddon(withBlock, newId, type))
