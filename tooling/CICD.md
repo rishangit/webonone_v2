@@ -122,7 +122,7 @@ If `origin/deploy_staging` is missing locally, use `--base HEAD~1 --head HEAD` a
 | `packages/store-kit/` | All IIS except website |
 | `packages/mobile-ui/` | None (Expo only) → `mode=none` alone |
 
-**Force-full** is limited to root `package.json` / `production.env.example` and deploy-critical tooling scripts listed in `forceFullExactPaths` (not every file under `tooling/` or `.github/workflows/`).
+**Force-full** is limited to root `package.json` / `production.env.example` and deploy-critical tooling scripts listed in `forceFullExactPaths` (not every file under `tooling/` or `.github/workflows/`). Smoke-only files (`tooling/smoke-production-health.ps1`, `tooling/CICD.md`) are ignored so they do not rebuild every IIS site.
 
 Service keys: `identity`, `webonone` (includes `desktop/`), `media`, `email`, `data`, `sms`, `payment`, `website`, `design`, `ai`, `support`.
 

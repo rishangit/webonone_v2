@@ -33,4 +33,13 @@ describe('detectFromPaths', () => {
     assert.equal(result.services.length, config.serviceOrder.length);
     assert.ok(result.reason.includes('force-full'));
   });
+
+  it('does not force-full when only smoke script or CICD docs change', () => {
+    const result = detectFromPaths(config, [
+      'tooling/CICD.md',
+      'tooling/smoke-production-health.ps1',
+    ]);
+    assert.equal(result.mode, 'none');
+    assert.deepEqual(result.services, []);
+  });
 });

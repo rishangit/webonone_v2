@@ -202,7 +202,8 @@
     "AGENTS.md",
     "README.md",
     ".gitignore",
-    "tooling/CICD.md"
+    "tooling/CICD.md",
+    "tooling/smoke-production-health.ps1"
   ],
   "forceFullPathPrefixes": [],
   "forceFullExactPaths": [
@@ -215,7 +216,6 @@
     "tooling/stage-iis-deploy.mjs",
     "tooling/resolve-smoke-urls.mjs",
     "tooling/recycle-iis-app-pools.ps1",
-    "tooling/smoke-production-health.ps1",
     "tooling/iis-app-pools.json",
     "tooling/smoke-health-urls.json",
     "tooling/build-desktop-for-deploy.mjs"
