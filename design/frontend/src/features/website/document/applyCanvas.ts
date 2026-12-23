@@ -25,6 +25,8 @@ import {
   CONTENT_BLOCK_LAYOUT_LIMITS,
   documentContentHeight,
   resolveLayoutRect,
+  layoutHeightFromRowSpan,
+  layoutTopFromRow,
   ROW_HEIGHT,
   type LayoutLimits,
 } from './layout'
@@ -1052,8 +1054,11 @@ function placeOnGrid(document: WebsiteDocumentV1, op: CanvasOp): WebsiteDocument
     {
       col: op.col ?? target.rect.col,
       colSpan: op.cols ?? target.rect.colSpan,
-      top: op.row != null ? op.row * ROW_HEIGHT : target.rect.top,
-      height: op.rows != null ? op.rows * ROW_HEIGHT : target.rect.height,
+      top: op.row != null ? layoutTopFromRow(op.row + 1) : target.rect.top,
+      height:
+        op.rows != null
+          ? layoutHeightFromRowSpan(op.rows, target.limits.minRowSpan, target.limits.minHeight)
+          : target.rect.height,
     },
     target.limits,
   )
