@@ -87,6 +87,8 @@ In `DEPLOY_REPO_ROOT`:
 
 If smoke still fails (e.g. **email** times out), recycle the **email** app pool in IIS Manager (or elevated `npm run recycle:iis` on the host that serves those URLs), then re-run [`tooling/smoke-production-health.ps1`](smoke-production-health.ps1).
 
+If smoke fails on **design** with *Could not establish trust relationship for the SSL/TLS secure channel*, the app is often healthy but the **HTTPS certificate is expired or mis-bound**. Renew TLS on the IIS server (`design/deploy/IIS.md`, `issue-live-company-site-cert.ps1` for `*.live.webonone.com`, win-acme for `design.webonone.com`), recycle the Design pool, then confirm `curl https://design.webonone.com/api/v1/health` (without `-k`) succeeds before re-running deploy.
+
 Expect **tens of minutes** for a full deploy; selective deploys are typically much faster. Spec-only / non-IIS pushes skip install entirely.
 
 **Desktop installer:** WebOnOne deploy uses `tooling/build-desktop-for-deploy.mjs` (not a hard `npm run build:desktop`). On self-hosted runners with low free RAM, electron-builder is skipped or soft-failed so IIS staging is not blocked by `WebAssembly.Memory(): could not allocate memory`. Publish a new `WebOnOne-Setup.exe` with `npm run build:desktop` on a host with enough memory (or set `SKIP_DESKTOP_BUILD=1` to skip intentionally).

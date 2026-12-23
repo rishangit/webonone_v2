@@ -1,4 +1,4 @@
-# GET each production /api/v1/health URL and fail if not HTTP 200 or body lacks status ok.
+﻿# GET each production /api/v1/health URL and fail if not HTTP 200 or body lacks status ok.
 # Usage (from repo root):
 #   powershell -ExecutionPolicy Bypass -File tooling/smoke-production-health.ps1
 #
@@ -67,6 +67,25 @@ function Test-HealthUrl {
     return @{ Ok = $true; Message = 'OK' }
 }
 
+function Get-HealthCheckFailureHint {
+    param([string] $Url, [string] $ErrorMessage)
+
+    $lower = "$Url`n$ErrorMessage".ToLowerInvariant()
+    if (
+        $lower -match 'ssl/tls' -or
+        $lower -match 'trust relationship' -or
+        $lower -match 'certificate' -or
+        $lower -match 'remote certificate'
+    ) {
+        return @(
+            'TLS certificate problem (often expired or wrong binding). On the IIS host: renew the cert and update the site HTTPS binding, then recycle the app pool.'
+            'Design: design/deploy/IIS.md — design.webonone.com binding + issue-live-company-site-cert.ps1 for *.live.webonone.com.'
+            'Verify: curl https://<host>/api/v1/health (no -k) returns 200 and "status":"ok".'
+        ) -join ' '
+    }
+    return $null
+}
+
 $failed = $false
 foreach ($url in $urls) {
     Write-Host "Checking $url"
@@ -102,6 +121,10 @@ foreach ($url in $urls) {
 
     if (-not $success) {
         Write-Host "FAIL $url - $lastError"
+        $hint = Get-HealthCheckFailureHint -Url $url -ErrorMessage $lastError
+        if ($hint) {
+            Write-Host "  Hint: $hint"
+        }
         $failed = $true
     }
 }
